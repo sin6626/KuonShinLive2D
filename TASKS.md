@@ -125,7 +125,7 @@
     1. `pnpm typecheck`、`pnpm test` 与 `pnpm build` 全绿。
     2. `pnpm dev` 下用 `ego-browser` 跑通完整引擎冒烟：① 默认半身渲染、鼠标跟随、三热区点击（通过 `hitAreaClientPoint` 定位）与自动演示运行正常；② 调用 `setDebugIrisMask(true)` + `sampleIrisMask()` 验证 `magentaInside > 0` 且 `magentaOutside === 0`；③ 实测真机 `NO_CAMERA`（若本机存在 `videoinput` 则记 SKIP 并用注入桩验）；④ 使用动画虚拟画布流跑通一次真实本地 `/mediapipe/wasm` + `/mediapipe/models/face_landmarker.task` 初始化，断言无外网请求并记录 MediaPipe 打印的 INFO/W 控制台输出模式供 T07 白名单使用；验完关闭任务空间与 dev server。
 
-- [ ] **T05** `[UI]` 设计系统 Tokens、引擎单例与读数骨架、月光舞台、角标与全状态浮层
+- [x] **T05** `[UI]` 设计系统 Tokens、引擎单例与读数骨架、月光舞台、角标与全状态浮层
   - **前置画板**：`artboard/kuonshinlive2d-design-system`（`DESIGN.md`、`docs/ryugi/specs/2026-12-09-kuonshinlive2d-design.md`）
   - **目标**：严格按 `DESIGN.md` 落地设计系统 Token、模块级引擎单例与读数循环骨架、唯一视口边距接缝、常驻全视口透明月光舞台、舞台角标、全部浮层提示与异常说明卡，避免 T06 回头修改本任务文件。
   - **涉及文件**：

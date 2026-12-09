@@ -1,0 +1,401 @@
+@import 'tailwindcss';
+
+/* token 映射成 Tailwind 工具类。reference：不再输出同名变量（否则 --color-bg: var(--color-bg) 自引用失效）；
+   各命名空间先清空，工具类里只剩设计系统的值 */
+@theme inline reference {
+	--color-*: initial;
+	--color-stage: var(--color-stage);
+	--color-bg: var(--color-bg);
+	--color-surface: var(--color-surface);
+	--color-surface-hover: var(--color-surface-hover);
+	--color-surface-active: var(--color-surface-active);
+	--color-surface-raised: var(--color-surface-raised);
+	--color-separator: var(--color-separator);
+	--color-border-hover: var(--color-border-hover);
+	--color-border-active: var(--color-border-active);
+	--color-strong: var(--color-strong);
+	--color-text: var(--color-text);
+	--color-text-secondary: var(--color-text-secondary);
+	--color-text-tertiary: var(--color-text-tertiary);
+	--color-accent: var(--color-accent);
+	--color-accent-hover: var(--color-accent-hover);
+	--color-on-accent: var(--color-on-accent);
+	--color-negative: var(--color-negative);
+	--color-warning: var(--color-warning);
+	--color-positive: var(--color-positive);
+	--color-fill: var(--color-fill);
+
+	--font-*: initial;
+	--font-ui: var(--font-ui);
+	--font-mono: var(--font-mono);
+	--font-voice: var(--font-voice);
+
+	--radius-*: initial;
+	--radius-float: var(--radius-float);
+	--radius-control: var(--radius-control);
+	--radius-inner: var(--radius-inner);
+
+	--shadow-*: initial;
+	--shadow-float: var(--shadow-float);
+	--shadow-active: var(--shadow-active);
+
+	--spacing: var(--space-1);
+}
+
+/* 版式接缝：App 的 applyViewportInset 改写两个 inset，浮层与说明卡都在可见区里摆 */
+:root {
+	--stage-inset-right: 0px;
+	--stage-inset-bottom: 0px;
+	--drawer-peek: 112px;
+	--stage-float-gap: var(--space-6);
+}
+
+@media (max-width: 767px) {
+	:root {
+		--stage-float-gap: var(--space-4);
+	}
+}
+
+@layer base {
+	html,
+	body,
+	#root {
+		height: 100%;
+	}
+
+	body {
+		margin: 0;
+		overflow: hidden;
+		background: var(--color-stage);
+		color: var(--color-text);
+		font: var(--type-body);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+}
+
+@layer components {
+	/* 舞台：常驻全视口，展开与收起都不改尺寸；月光是画布容器上的环境光，画布本身透明 */
+	.stage {
+		position: fixed;
+		inset: 0;
+		background:
+			radial-gradient(ellipse 70% 60% at 92% -6%, var(--stage-moonlight), transparent 70%),
+			var(--color-stage);
+	}
+
+	.stage canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	.stage-visible {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: var(--stage-inset-right);
+		bottom: var(--stage-inset-bottom);
+		display: grid;
+		place-items: center;
+		pointer-events: none;
+	}
+
+	/* 舞台角标：一行灰字，数字段定宽，输入模式在最后 */
+	.stage-badge {
+		position: fixed;
+		left: var(--space-5);
+		top: var(--space-4);
+		font: var(--type-caption);
+		color: var(--color-text-tertiary);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	.badge-zoom,
+	.badge-fps {
+		display: inline-block;
+		text-align: right;
+	}
+
+	.badge-zoom {
+		min-width: 5ch;
+	}
+
+	.badge-fps {
+		min-width: 3ch;
+	}
+
+	.badge-mode-live {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		color: var(--color-positive);
+	}
+
+	.dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 3px;
+		flex: none;
+		background: currentColor;
+	}
+
+	.dot-warning {
+		color: var(--color-warning);
+	}
+
+	/* 加载中：可见区中央一条 160 宽细线循环滑动 */
+	.stage-loading {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
+	}
+
+	.loading-line {
+		position: relative;
+		width: 160px;
+		height: 2px;
+		overflow: hidden;
+		border-radius: 1px;
+		background: var(--gray-alpha-4);
+	}
+
+	.loading-line::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		width: 40%;
+		border-radius: 1px;
+		background: var(--color-text-secondary);
+		animation: loading-slide 1.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+	}
+
+	/* 加载失败 / 不支持 WebGL2 的说明卡 */
+	.stage-card {
+		width: 360px;
+		max-width: calc(100% - var(--space-8));
+		box-sizing: border-box;
+		padding: var(--space-5);
+		display: grid;
+		gap: var(--space-2);
+		border-radius: var(--radius-float);
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+		pointer-events: auto;
+	}
+
+	.stage-card h2 {
+		margin: 0;
+		font: var(--type-title);
+	}
+
+	.stage-card p {
+		margin: 0;
+		font: var(--type-voice);
+		color: var(--color-text-secondary);
+	}
+
+	.stage-card code {
+		font: var(--type-readout);
+		color: var(--color-negative);
+		overflow-wrap: anywhere;
+	}
+
+	.card-actions,
+	.toast-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--space-2);
+	}
+
+	.card-actions {
+		margin-top: var(--space-2);
+	}
+
+	/* 舞台底部的浮层：状态条与降级提示，同一时刻最多一条 */
+	.stage-float {
+		position: absolute;
+		left: 50%;
+		bottom: var(--stage-float-gap);
+		transform: translateX(-50%);
+		transition:
+			opacity var(--motion-float),
+			transform var(--motion-float);
+	}
+
+	.stage-float[data-hidden] {
+		opacity: 0;
+		transform: translate(-50%, 8px);
+	}
+
+	.pill {
+		height: var(--size-control);
+		padding: 0 var(--space-3);
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		border-radius: var(--radius-control);
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+		white-space: nowrap;
+	}
+
+	.stage-toast-viewport {
+		width: 320px;
+		max-width: calc(100vw - var(--space-8));
+		pointer-events: none;
+	}
+
+	.stage-toast {
+		box-sizing: border-box;
+		padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+		display: grid;
+		gap: var(--space-2);
+		border-radius: var(--radius-float);
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+		pointer-events: auto;
+		user-select: none;
+		transform: translateY(var(--toast-swipe-movement-y, 0px));
+		transition:
+			opacity var(--motion-float),
+			transform var(--motion-float);
+	}
+
+	.stage-toast[data-starting-style],
+	.stage-toast[data-ending-style] {
+		opacity: 0;
+		transform: translateY(calc(var(--toast-swipe-movement-y, 0px) + 8px));
+	}
+
+	.toast-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font: var(--type-title);
+	}
+
+	.toast-body {
+		margin: 0;
+		font: var(--type-voice);
+		color: var(--color-text-secondary);
+	}
+
+	/* 按钮：主按钮实色在右，次按钮细边；图标按钮 28 × 28 */
+	.btn {
+		height: var(--size-control);
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-control);
+		font: var(--type-body);
+		cursor: pointer;
+		transition: background-color var(--motion-quick);
+	}
+
+	.btn-primary {
+		background: var(--color-text);
+		color: var(--color-bg);
+	}
+
+	.btn-primary:hover {
+		background: var(--color-text-secondary);
+	}
+
+	.btn-secondary {
+		background: transparent;
+		color: var(--color-text);
+		box-shadow: inset 0 0 0 1px var(--color-separator);
+	}
+
+	.btn-secondary:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.btn-secondary:active {
+		background: var(--color-surface-active);
+		box-shadow: var(--shadow-active);
+	}
+
+	.icon-btn {
+		width: var(--size-control);
+		height: var(--size-control);
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		transition:
+			background-color var(--motion-quick),
+			color var(--motion-quick);
+	}
+
+	.icon-btn:hover {
+		background: var(--color-surface-hover);
+		color: var(--color-text);
+	}
+
+	/* T06 前的调参台占位：桌面右侧 360 满高，窄屏底部 112 */
+	.inspector-slot {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: var(--size-panel);
+		background: var(--color-bg);
+		box-shadow: inset 1px 0 0 var(--color-separator);
+	}
+
+	@media (max-width: 767px) {
+		.inspector-slot {
+			top: auto;
+			left: 0;
+			width: auto;
+			height: var(--drawer-peek);
+			border-radius: var(--radius-float) var(--radius-float) 0 0;
+			background: var(--color-surface-raised);
+			box-shadow: var(--shadow-float);
+		}
+	}
+}
+
+@keyframes loading-slide {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+
+/* 减少动态效果：加载线静止，提示只淡入，面板收起瞬时 */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--motion-layout: 0ms linear;
+	}
+
+	.loading-line::after {
+		animation: none;
+		left: 30%;
+	}
+
+	.stage-float,
+	.stage-float[data-hidden] {
+		transform: translateX(-50%);
+	}
+
+	.stage-toast,
+	.stage-toast[data-starting-style],
+	.stage-toast[data-ending-style] {
+		transform: none;
+	}
+}

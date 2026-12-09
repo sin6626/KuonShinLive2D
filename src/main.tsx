@@ -1,22 +1,15 @@
-import { createLive2DEngine } from './engine/index.ts';
+/// <reference types="vite/client" />
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+// 文楷只引 Regular 一个字重（按 unicode-range 切片，浏览器只下载用到的字）；不要引全字重的 style.css
+import 'lxgw-wenkai-webfont/lxgwwenkai-regular.css';
+import './ui/styles/tokens.css';
+import './ui/styles/app.css';
+import { createRoot } from 'react-dom/client';
+import { App } from './ui/App.tsx';
 
 const root = document.getElementById('root');
-if (root) {
-	document.documentElement.style.height = '100%';
-	document.body.style.margin = '0';
-	document.body.style.height = '100%';
-	document.body.style.background = '#110e1b';
-	root.style.width = '100%';
-	root.style.height = '100%';
-	root.style.background =
-		'radial-gradient(ellipse 70% 60% at 92% -6%, rgba(246, 234, 208, 0.07), transparent 70%), #110e1b';
+if (!root) throw new Error('index.html 缺少 #root');
 
-	const canvas = document.createElement('canvas');
-	canvas.style.width = '100%';
-	canvas.style.height = '100%';
-	canvas.style.display = 'block';
-	root.replaceChildren(canvas);
-
-	const engine = createLive2DEngine();
-	engine.attach(canvas);
-}
+// 不包 StrictMode：开发态双挂载会让引擎重复 attach 同一块画布
+createRoot(root).render(<App />);

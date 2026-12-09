@@ -195,7 +195,7 @@
     1. `pnpm typecheck`、`pnpm test`（`live-readouts.test.ts` 运行于 `node` 环境，静态断言 `src/ui/live-readouts.ts` 不 import `react`，并用最小假元素 `{ value, textContent, style: { setProperty } }` 断言格式正确、值未变时零写入与拖动中不回写；`no-raw-colors.test.ts` 与 `camera-error-copy.test.ts` 同步全绿）与 `pnpm build` 全绿。
     2. 通过 `ego-browser` 在 `1440×900`（全部 9 态含面板折叠与展开）与 `390×844`（三档抽屉）做真实渲染自查，核对 `DESIGN.md §9` 清单每一项，并与画板 `artboard/kuonshinlive2d-design-system` `d-*` 与 `n-*` 逐态对比截图留证，确认任意状态切换与滑块拖动跨正负号时控件坐标偏移 `0px`、无文字裁切与横向溢出，键盘走通全部控件且焦点环可见；完成后关闭任务空间与本地服务。
 
-- [ ] **T07** `[Main]` 端到端确定性验收编排器、AC-07 48 组合实测与 `.claude/skills/verify/` 落地
+- [x] **T07** `[Main]` 端到端确定性验收编排器、AC-07 48 组合实测与 `.claude/skills/verify/` 落地
   - **目标**：编写基于系统 Node 编排加 `ego-browser nodejs` 阶段脚本的生产预览验收套件，完成可自动化项的机器取证与视觉项的关键帧截图留证，并按 `pstack:create-verification-skill` 落地项目级 `verify` Skill 供阶段 4 Sweep 与后续维护复用。
   - **涉及文件**：
     - `scripts/verify-runtime.mjs`（系统 Node 编排器）

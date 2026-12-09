@@ -7,7 +7,23 @@
 - **提交规范**：中文 Conventional Commits，个人项目**严禁**添加 `Co-Authored-By`。
 - **删除限制**：严禁 `rm -rf` 或批量递归删除，只能单文件 `rm -- "<path>"`。
 - **角色分工**：
-  - `Main Agent` 负责 WebGL2 2.5D 网格形变引擎、眼白遮罩、Physics3 弹簧物理、MediaPipe ARKit 52 面捕开关与核心逻辑；
+  - `Main Agent` 负责 WebGL2 2.5D 网格形变引擎、眼白遮罩、Physics3 弹簧物理、MediaPipe ARKit 52 面捕开关、资产与端到端确定性验证脚本；
   - `UI Agent`（`--keep-open`）负责技术栈视觉层调研、设计师参考站、Ryugi 设计系统与预览调参台界面交互（严守 `~/.agents/skills/sin-workflow/references/ui-rules.md`）；
   - `Codex (imagegen)` 负责久遠真 A-pose 全身母版与分批透明部件拆件，所有图片均须经人工/主控严审对齐与画质。
-- **浏览与内存纪律**：浏览器验证一律使用 `ego-browser`（用完 `task.finish({ keep: [] })`），本地开发服务用完即停，不常驻占用 16GB 内存。
+- **浏览与内存纪律**：浏览器验证一律使用 `ego-browser`（默认 `Sin (Chrome)` / `Profile 6`，用完 `task.finish({ keep: [] })`），本地开发/预览服务用完即停，严禁操作用户日常 Google Chrome。
+
+## 开发、测试、构建与验证命令
+
+### 开发与构建
+- 启动本地开发服务器：`pnpm dev`
+- 类型检查（TypeScript 7）：`pnpm typecheck`
+- 全量单元测试（Vitest `node` 环境，引擎 + UI）：`pnpm test`
+- 生产构建（输出至 `dist/`，含 `assets/parts/`、`assets/rig/shin.rig.json`、`mediapipe/wasm/` 与 `mediapipe/models/face_landmarker.task`，自动屏蔽 MediaPipe 遥测）：`pnpm build`
+- 预览生产产物：`pnpm preview --host 127.0.0.1 --port 4173 --strictPort`
+
+### 资产与端到端确定性验收
+- 离线拆件验收自检（22 项，含 PASS 与负向 FAIL 注入夹具）：`python3 scripts/verify-parts.py --self-test`
+- 离线拆件全量验收（9 项，AC-01 像素/轮廓/留边/白边/动态边界门禁）：`python3 scripts/verify-parts.py`
+- 生产产物端到端自动化验收（AC-01..AC-20，含两段 30s 帧率、48 组合眼白遮罩、三路径面捕降级、AC-18b 动画虚拟流零外网、1440×900 与 390×844 `0px` 坐标稳态与 AC-20 异常恢复）：`node scripts/verify-runtime.mjs`
+  - 报告与关键帧截图落盘至 `.workflow/sweep/runtime-verify/`（`report.json` 与 `verify-contact-sheet.png`）。
+- 交互式验证技能与功能地图：[.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md) 及 `.claude/skills/verify/features/`。

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vite/
+.DS_Store
+*.log
+
+# sin-workflow / sweep / benchmark 临时大体积证据与压测产物（绝不入库）
+.workflow/sweep/
+.workflow/benchmark/
+assets/raw-generations/

@@ -15,7 +15,7 @@
 
 ## 串行任务清单
 
-- [ ] **T01** `[Main]` 工程脚手架、静态资源映射、离线面捕模型与 RigManifest 校验
+- [x] **T01** `[Main]` 工程脚手架、静态资源映射、离线面捕模型与 RigManifest 校验
   - **目标**：初始化 `pnpm` 工程并锁定 `TechStack.md` 依赖（零 Live2D SDK），配置开发与生产静态资源映射，落盘本地 `face_landmarker.task`，建立 `src/engine/` 冻结类型契约与运行时 `RigManifest` 校验器。
   - **涉及文件**：
     - `package.json`、`pnpm-lock.yaml`、`tsconfig.json`、`vite.config.ts`、`vitest.config.ts`、`index.html`

@@ -47,7 +47,27 @@
 	--stage-inset-right: 0px;
 	--stage-inset-bottom: 0px;
 	--drawer-peek: 112px;
+	--drawer-max: 90dvh; /* 抽屉弹层高度 = 最高吸附档 0.9（InspectorPanel 的 snapPoints） */
 	--stage-float-gap: var(--space-6);
+
+	/* 调参台组件尺寸（DESIGN.md §4、§5，画板 kit.css 原值） */
+	--size-panel-head: 48px;
+	--fold-top: 10px;
+	--size-sec-title: 24px;
+	--size-name: 72px;
+	--size-track-hit: 24px;
+	--size-track: 2px;
+	--size-thumb: 12px;
+	--def-mark-top: -2px;
+	--size-switch-w: 28px;
+	--size-switch-h: 16px;
+	--size-switch-thumb: 12px;
+	--switch-inset: 2px;
+	--seg-inset: 2px;
+	--space-half: 2px;
+	--size-handle-area: 20px;
+	--size-handle-w: 36px;
+	--size-handle-h: 4px;
 }
 
 @media (max-width: 767px) {
@@ -344,27 +364,519 @@
 		color: var(--color-text);
 	}
 
-	/* T06 前的调参台占位：桌面右侧 360 满高，窄屏底部 112 */
-	.inspector-slot {
+	/* 调参台：桌面右侧浮层，贴边不加圆角；收起只动 transform */
+	.panel {
 		position: fixed;
 		top: 0;
 		right: 0;
 		bottom: 0;
 		width: var(--size-panel);
+		display: flex;
+		flex-direction: column;
 		background: var(--color-bg);
 		box-shadow: inset 1px 0 0 var(--color-separator);
+		transition: transform var(--motion-layout);
 	}
 
-	@media (max-width: 767px) {
-		.inspector-slot {
-			top: auto;
-			left: 0;
-			width: auto;
-			height: var(--drawer-peek);
-			border-radius: var(--radius-float) var(--radius-float) 0 0;
-			background: var(--color-surface-raised);
-			box-shadow: var(--shadow-float);
-		}
+	.panel[data-collapsed] {
+		transform: translateX(100%);
+	}
+
+	.panel-head {
+		height: var(--size-panel-head);
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		box-sizing: border-box;
+		padding: 0 calc(var(--space-2) * 2 + var(--size-control)) 0 var(--panel-padding);
+		box-shadow: inset 0 -1px 0 var(--color-separator);
+	}
+
+	.panel-head b {
+		font: var(--type-title);
+	}
+
+	.panel-head span {
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
+	}
+
+	.panel-body {
+		padding: 0 var(--panel-padding) var(--panel-padding);
+		display: grid;
+		align-content: start;
+	}
+
+	.panel > .panel-body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--color-border-hover) transparent;
+	}
+
+	.panel-body[data-disabled] {
+		opacity: 0.4;
+	}
+
+	/* 收起按钮钉在页面右上，展开与收起同一坐标；收起后浮在舞台上 */
+	.fold-btn {
+		position: fixed;
+		top: var(--fold-top);
+		right: var(--space-2);
+	}
+
+	.fold-btn[aria-expanded='false'] {
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+	}
+
+	/* 窄屏：Base UI Drawer 非模态底部抽屉，三档吸附 */
+	.drawer-viewport {
+		position: fixed;
+		inset: 0;
+		display: flex;
+		align-items: flex-end;
+		pointer-events: none;
+	}
+
+	.drawer {
+		width: 100%;
+		height: var(--drawer-max);
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		/* 被推出视口的那一截留白，滚动区正好止于可见边缘 */
+		padding-bottom: var(--drawer-snap-point-offset);
+		border-radius: var(--radius-float) var(--radius-float) 0 0;
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+		outline: 0;
+		pointer-events: auto;
+		touch-action: none;
+		transform: translateY(calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y)));
+		transition: transform var(--motion-layout);
+	}
+
+	.drawer[data-swiping] {
+		transition-duration: 0ms;
+		user-select: none;
+	}
+
+	.drawer-handle {
+		width: 100%;
+		height: var(--size-handle-area);
+		flex: none;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: grab;
+	}
+
+	.drawer-handle i {
+		width: var(--size-handle-w);
+		height: var(--size-handle-h);
+		border-radius: calc(var(--size-handle-h) / 2);
+		background: var(--color-border-active);
+	}
+
+	.drawer-scroll {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
+	}
+
+	.drawer .panel-body {
+		padding-top: 0;
+	}
+
+	.drawer .sec:first-child {
+		padding-top: 0;
+	}
+
+	/* 分区：一行标题 + 间距，分区之间一条 1px 线，不套卡片 */
+	.sec {
+		display: grid;
+		gap: var(--space-1);
+		padding-top: var(--section-gap);
+	}
+
+	.sec + .sec {
+		margin-top: var(--section-gap);
+		box-shadow: inset 0 1px 0 var(--color-separator);
+	}
+
+	.sec-title {
+		height: var(--size-sec-title);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
+		white-space: nowrap;
+	}
+
+	.sec-hint {
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
+	}
+
+	.text-btn {
+		height: var(--size-sec-title);
+		margin-right: calc(var(--space-2) * -1);
+		padding: 0 var(--space-2);
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		font: var(--type-label);
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		transition:
+			background-color var(--motion-quick),
+			color var(--motion-quick);
+	}
+
+	.text-btn:hover {
+		background: var(--color-surface-hover);
+		color: var(--color-text);
+	}
+
+	/* 镜头档位：分段外框 + 月光选中块，重置镜头紧贴右侧 */
+	.cam-line {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.seg {
+		flex: 1;
+		height: var(--size-control);
+		box-sizing: border-box;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--seg-inset);
+		padding: var(--seg-inset);
+		border-radius: var(--radius-control);
+		background: var(--color-surface);
+		box-shadow: inset 0 0 0 1px var(--color-separator);
+	}
+
+	.seg-item {
+		border: 0;
+		border-radius: var(--radius-inner);
+		background: transparent;
+		font: var(--type-body);
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		transition:
+			background-color var(--motion-quick),
+			color var(--motion-quick);
+	}
+
+	.seg-item:hover {
+		color: var(--color-text);
+	}
+
+	.seg-item[data-pressed] {
+		background: var(--color-accent);
+		color: var(--color-on-accent);
+	}
+
+	/* 开关行：整行是 label，开关 28 × 16 */
+	.sw-row {
+		height: var(--size-row);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		cursor: pointer;
+	}
+
+	.sw-label {
+		white-space: nowrap;
+	}
+
+	.sw-pending {
+		margin-left: var(--space-2);
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
+	}
+
+	.switch {
+		position: relative;
+		width: var(--size-switch-w);
+		height: var(--size-switch-h);
+		flex: none;
+		border-radius: calc(var(--size-switch-h) / 2);
+		background: var(--color-surface-active);
+		box-shadow: inset 0 0 0 1px var(--color-separator);
+		transition: background-color var(--motion-quick);
+	}
+
+	.switch[data-checked] {
+		background: var(--color-accent);
+		box-shadow: none;
+	}
+
+	.switch[data-readonly] {
+		opacity: 0.56;
+		cursor: default;
+	}
+
+	.switch-thumb {
+		position: absolute;
+		top: var(--switch-inset);
+		left: var(--switch-inset);
+		width: var(--size-switch-thumb);
+		height: var(--size-switch-thumb);
+		border-radius: calc(var(--size-switch-thumb) / 2);
+		background: var(--color-text-tertiary);
+		transition:
+			transform var(--motion-quick),
+			background-color var(--motion-quick);
+	}
+
+	.switch-thumb[data-checked] {
+		transform: translateX(calc(var(--size-switch-w) - var(--size-switch-thumb) - var(--switch-inset) * 2));
+		background: var(--color-on-accent);
+	}
+
+	/* 表情：5 格一行等宽 */
+	.chips {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: var(--space-1);
+	}
+
+	.chip {
+		height: var(--size-control);
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		box-shadow: inset 0 0 0 1px var(--color-separator);
+		font: var(--type-chip);
+		color: var(--color-text-secondary);
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			background-color var(--motion-quick),
+			color var(--motion-quick);
+	}
+
+	.chip:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.chip[data-pressed] {
+		background: var(--color-accent);
+		color: var(--color-on-accent);
+		box-shadow: none;
+	}
+
+	.chip[data-pressed]:hover {
+		background: var(--color-accent-hover);
+	}
+
+	.chip[data-disabled] {
+		background: none;
+		color: var(--color-text-tertiary);
+		opacity: 0.56;
+		cursor: default;
+	}
+
+	/* 折叠分组：组头一行，箭头在左，计数在右 */
+	.grp-head {
+		width: 100%;
+		height: var(--size-row);
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font: var(--type-body);
+		color: var(--color-text-secondary);
+		cursor: pointer;
+	}
+
+	.grp-head:hover {
+		color: var(--color-text);
+	}
+
+	.grp-chevron {
+		color: var(--color-text-tertiary);
+	}
+
+	.grp-lock {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-half);
+		font: var(--type-readout);
+		color: var(--color-accent);
+	}
+
+	.grp-count {
+		margin-left: auto;
+		font: var(--type-readout);
+		color: var(--color-text-tertiary);
+	}
+
+	.grp-lock + .grp-count {
+		margin-left: var(--space-2);
+	}
+
+	/* 参数行：名称 72、轨道自适应、读数定宽右对齐、锁槽 */
+	.row {
+		height: var(--size-row);
+		display: grid;
+		grid-template-columns: var(--size-name) minmax(0, 1fr) var(--size-readout) var(--size-lock);
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.row-name {
+		white-space: nowrap;
+	}
+
+	.readout {
+		font: var(--type-readout);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		white-space: nowrap;
+		color: var(--color-text-secondary);
+	}
+
+	.row[data-locked] .readout {
+		color: var(--color-text);
+	}
+
+	.lock {
+		width: var(--size-lock);
+		height: var(--size-lock);
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-accent);
+		cursor: pointer;
+		transition: background-color var(--motion-quick);
+	}
+
+	.lock:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.track {
+		position: relative;
+		height: var(--size-track-hit);
+		display: flex;
+		align-items: center;
+	}
+
+	.track input {
+		width: 100%;
+		height: var(--size-track-hit);
+		margin: 0;
+		appearance: none;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.track input:focus-visible {
+		outline: none;
+	}
+
+	.track input::-webkit-slider-runnable-track {
+		height: var(--size-track);
+		border-radius: calc(var(--size-track) / 2);
+		background: linear-gradient(
+			to right,
+			var(--color-text-secondary) var(--fill, 0%),
+			var(--gray-alpha-5) var(--fill, 0%)
+		);
+	}
+
+	.track input::-webkit-slider-thumb {
+		width: var(--size-thumb);
+		height: var(--size-thumb);
+		margin-top: calc((var(--size-track) - var(--size-thumb)) / 2);
+		appearance: none;
+		border-radius: calc(var(--size-thumb) / 2);
+		background: var(--color-text);
+		transition: box-shadow var(--motion-quick);
+	}
+
+	.track input::-moz-range-track {
+		height: var(--size-track);
+		background: var(--gray-alpha-5);
+	}
+
+	.track input::-moz-range-progress {
+		height: var(--size-track);
+		background: var(--color-text-secondary);
+	}
+
+	.track input::-moz-range-thumb {
+		width: var(--size-thumb);
+		height: var(--size-thumb);
+		border: 0;
+		border-radius: calc(var(--size-thumb) / 2);
+		background: var(--color-text);
+	}
+
+	.track input:hover::-webkit-slider-thumb {
+		box-shadow: 0 0 0 4px var(--gray-alpha-4);
+	}
+
+	.track input:active::-webkit-slider-thumb {
+		box-shadow: 0 0 0 6px var(--gray-alpha-5);
+	}
+
+	.track input:focus-visible::-webkit-slider-thumb {
+		box-shadow:
+			0 0 0 2px var(--color-bg),
+			0 0 0 4px var(--color-focus);
+	}
+
+	.track input:focus-visible::-moz-range-thumb {
+		box-shadow:
+			0 0 0 2px var(--color-bg),
+			0 0 0 4px var(--color-focus);
+	}
+
+	/* 默认值星标：Lucide sparkle 占位，正式四角星图形待 Sin 提供 */
+	.def-mark {
+		position: absolute;
+		top: var(--def-mark-top);
+		left: calc(var(--size-thumb) / 2 + (100% - var(--size-thumb)) * var(--def));
+		transform: translateX(-50%);
+		color: var(--color-accent);
+		pointer-events: none;
+	}
+
+	/* 悬停提示 */
+	.tooltip {
+		padding: var(--space-1) var(--space-2);
+		border-radius: var(--radius-control);
+		background: var(--color-surface-raised);
+		box-shadow: var(--shadow-float);
+		font: var(--type-label);
+		color: var(--color-text);
+		transition: opacity var(--motion-quick);
+	}
+
+	.tooltip[data-starting-style],
+	.tooltip[data-ending-style] {
+		opacity: 0;
 	}
 }
 

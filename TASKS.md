@@ -160,7 +160,7 @@
     1. `pnpm typecheck`、`pnpm test`（含 `no-raw-colors.test.ts` 与 `camera-error-copy.test.ts`）与 `pnpm build` 全绿，且核查 `dist/` 字体体积无全字重膨胀。
     2. 通过 `ego-browser` 真实渲染自查（桌面 `1440×900` 与窄屏 `390×844`）：使用 `Page.addScriptToEvaluateOnNewDocument` 注入桩（不在产品代码加开关）逐一截屏验证正常态、加载中、加载失败、不支持 WebGL2、面捕降级浮层与角标对齐（含窄屏 `112px` 占位上方 `16px` 浮层），确认对比度 `>= 4.5:1`、无裸色、无脏阴影、无横向溢出，并与画板 `artboard/kuonshinlive2d-design-system` 核对；完成后关闭任务空间与本地服务。
 
-- [ ] **T06** `[UI]` 右侧 18 滑块调参台、快捷控制、5 组表情、30Hz 零分配直写与窄屏三档抽屉
+- [x] **T06** `[UI]` 右侧 18 滑块调参台、快捷控制、5 组表情、30Hz 零分配直写与窄屏三档抽屉
   - **前置画板**：`artboard/kuonshinlive2d-design-system`（桌面 9 态 `d-*` 与窄屏 390×844 `n-*`）
   - **目标**：实现完整右侧 Live2D 参数调参台、18 条全展开原生滑块 30Hz 零分配 DOM 直写、桌面浮层折叠与窄屏三档底部抽屉，直接接入 T05 的 `engine.ts`、`live-readouts.ts` 与 `applyViewportInset`。
   - **涉及文件**：

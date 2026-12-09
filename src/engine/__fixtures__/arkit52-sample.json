@@ -1,0 +1,138 @@
+{
+	"description": "Deterministic ARKit 52 blendshapes and column-major 4x4 MediaPipe head transformation matrix samples for AC-18a (Ry * Rx * Rz right-handed +X cam-right, +Y up, +Z toward cam)",
+	"frames": [
+		{
+			"name": "neutral",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.02,
+				"eyeBlinkRight": 0.02,
+				"jawOpen": 0.01,
+				"mouthSmileLeft": 0.0,
+				"mouthSmileRight": 0.0
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 1, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_turn_left_20deg",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.03,
+				"eyeBlinkRight": 0.03,
+				"jawOpen": 0.02
+			},
+			"headTransformMatrix": [
+				0.9396926, 0, -0.3420201, 0,
+				0, 1, 0, 0,
+				0.3420201, 0, 0.9396926, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_pitch_up_15deg",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.02,
+				"eyeBlinkRight": 0.02
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 0.9659258, -0.258819, 0,
+				0, 0.258819, 0.9659258, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_pitch_down_12deg",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.02,
+				"eyeBlinkRight": 0.02
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 0.9781476, 0.2079117, 0,
+				0, -0.2079117, 0.9781476, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_roll_left_shoulder_15deg",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.02,
+				"eyeBlinkRight": 0.02
+			},
+			"headTransformMatrix": [
+				0.9659258, -0.258819, 0, 0,
+				0.258819, 0.9659258, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_roll_right_shoulder_15deg",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.02,
+				"eyeBlinkRight": 0.02
+			},
+			"headTransformMatrix": [
+				0.9659258, 0.258819, 0, 0,
+				-0.258819, 0.9659258, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_wink_left",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.94,
+				"eyeBlinkRight": 0.04,
+				"jawOpen": 0.02
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 1, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_wink_right",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.05,
+				"eyeBlinkRight": 0.92,
+				"jawOpen": 0.01
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 1, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		},
+		{
+			"name": "user_mouth_open_smile_gaze_left",
+			"blendshapes": {
+				"eyeBlinkLeft": 0.05,
+				"eyeBlinkRight": 0.05,
+				"jawOpen": 0.82,
+				"mouthSmileLeft": 0.72,
+				"mouthSmileRight": 0.68,
+				"eyeSquintLeft": 0.45,
+				"eyeSquintRight": 0.40,
+				"eyeLookOutLeft": 0.85,
+				"eyeLookInRight": 0.80,
+				"browInnerUp": 0.55,
+				"browOuterUpLeft": 0.35,
+				"browOuterUpRight": 0.35
+			},
+			"headTransformMatrix": [
+				1, 0, 0, 0,
+				0, 1, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			]
+		}
+	]
+}

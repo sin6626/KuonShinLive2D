@@ -86,7 +86,7 @@
     3. `hit-test.test.ts` 实证：重叠点命中高优先级热区（`ahoge` 高于 `face` 高于 `badge_torso`）；位移 `<= 5px` 且耗时 `<= 300ms` 判点击，位移 `> 5px` 判拖拽且抬起返回无点击。
     4. `pnpm dev` 下经 `ego-browser` 实跑 `src/main.tsx` 渲染冒烟桩并截图留证：25 部件层序正确、画布透明透出底色、`setDebugIrisMask(true)` 下虹膜变品红且 `sampleIrisMask()` 返回 `magentaInside > 0` 且 `magentaOutside === 0`、触发 `WEBGL_lose_context` 丢失恢复后画面重建、调用 `destroy()` 后 `glObjectCount === 0`；验完关闭任务空间与 dev server。
 
-- [ ] **T04a** `[Main]` 参数混合状态机、有机待机、自动演示与本地 MediaPipe 适配器纯逻辑
+- [x] **T04a** `[Main]` 参数混合状态机、有机待机、自动演示与本地 MediaPipe 适配器纯逻辑
   - **目标**：实现引擎全部行为状态机与 MediaPipe ARKit 52 适配器纯逻辑，完成确定性 Vitest 单元测试与 ARKit 52 夹具测试。
   - **涉及文件**：
     - `src/engine/seeded-rng.ts`

@@ -5,6 +5,12 @@ export const CAMERA_MAX_ZOOM = 2.5;
 export const CAMERA_PRESET_TRANSITION_MS = 400;
 export const CAMERA_RESET_TRANSITION_MS = 360;
 export const CAMERA_INSET_TRANSITION_MS = 400;
+export const CAMERA_NARROW_BREAKPOINT_PX = 768;
+export const CAMERA_TOP_BADGE_SAFE_PX = 44;
+const CAMERA_MAX_PAN_X_RATIO = 0.3;
+const CAMERA_MAX_PAN_Y_RATIO = 0.45;
+const CAMERA_MIN_PAN_X_LOGICAL = 100;
+const CAMERA_MIN_PAN_Y_LOGICAL = 160;
 
 export interface NormalizedInset {
 	readonly top: number;
@@ -172,6 +178,11 @@ export class CameraController {
 		this.zoom = clamp(zoom, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM);
 	}
 
+	private resolveEffectiveTop(viewportW: number): number {
+		const needsTopSafe = viewportW < CAMERA_NARROW_BREAKPOINT_PX || this.inset.bottom > 0;
+		return needsTopSafe ? Math.max(this.inset.top, CAMERA_TOP_BADGE_SAFE_PX) : this.inset.top;
+	}
+
 	panByScreenDelta(
 		deltaCssX: number,
 		deltaCssY: number,
@@ -186,12 +197,13 @@ export class CameraController {
 		this.panYTween = null;
 		const nextPanX = this.panX + deltaCssX / xform.pxPerLogical;
 		const nextPanY = this.panY + deltaCssY / xform.pxPerLogical;
+		const effectiveTop = this.resolveEffectiveTop(Math.max(1, viewportW));
 		const visW = Math.max(1, viewportW - this.inset.left - this.inset.right);
-		const visH = Math.max(1, viewportH - this.inset.top - this.inset.bottom);
+		const visH = Math.max(1, viewportH - effectiveTop - this.inset.bottom);
 		const logicalVisW = visW / xform.pxPerLogical;
 		const logicalVisH = visH / xform.pxPerLogical;
-		const maxPanX = Math.max(140, logicalVisW * 0.45);
-		const maxPanY = Math.max(160, logicalVisH * 0.45);
+		const maxPanX = Math.max(CAMERA_MIN_PAN_X_LOGICAL, logicalVisW * CAMERA_MAX_PAN_X_RATIO);
+		const maxPanY = Math.max(CAMERA_MIN_PAN_Y_LOGICAL, logicalVisH * CAMERA_MAX_PAN_Y_RATIO);
 		this.panX = clamp(nextPanX, -maxPanX, maxPanX);
 		this.panY = clamp(nextPanY, -maxPanY, maxPanY);
 	}
@@ -235,10 +247,11 @@ export class CameraController {
 	computeTransform(viewportW: number, viewportH: number): CameraTransform2D {
 		const safeW = Math.max(1, viewportW);
 		const safeH = Math.max(1, viewportH);
+		const effectiveTop = this.resolveEffectiveTop(safeW);
 		const visW = Math.max(1, safeW - this.inset.left - this.inset.right);
-		const visH = Math.max(1, safeH - this.inset.top - this.inset.bottom);
+		const visH = Math.max(1, safeH - effectiveTop - this.inset.bottom);
 		const screenCenterX = this.inset.left + visW * 0.5;
-		const screenCenterY = this.inset.top + visH * 0.5;
+		const screenCenterY = effectiveTop + visH * 0.5;
 		const pxPerLogical = (visH / Math.max(1, this.visibleHeight)) * this.zoom;
 
 		const scaleX = (2 * pxPerLogical) / safeW;

@@ -229,16 +229,25 @@ class Live2DEngineImpl implements Live2DEngine {
 		this.mixer?.notifyPointerLeave(nowMs());
 	};
 
+	private readonly onWindowBlur = (): void => {
+		this.gesture.cancel();
+		this.mixer?.notifyPointerLeave(nowMs());
+	};
+
 	private readonly onCanvasPointerDown = (event: PointerEvent): void => {
 		if (!this.canvas) return;
 		if (event.pointerType === 'mouse' && event.button !== 0) return;
 		this.gesture.begin(event.pointerId, event.clientX, event.clientY, event.timeStamp);
 		try {
-			this.canvas.setPointerCapture(event.pointerId);
+			this.canvas.setPointerCapture?.(event.pointerId);
 		} catch {}
 	};
 
 	private readonly onCanvasPointerMove = (event: PointerEvent): void => {
+		if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+			this.gesture.cancel(event.pointerId);
+			return;
+		}
 		const outcome = this.gesture.move(event.pointerId, event.clientX, event.clientY);
 		if (!outcome.dragging || !this.camera) return;
 		const { width, height } = this.renderer.getViewportCssSize();
@@ -249,8 +258,8 @@ class Live2DEngineImpl implements Live2DEngine {
 		const outcome = this.gesture.end(event.pointerId, event.clientX, event.clientY, event.timeStamp);
 		if (this.canvas) {
 			try {
-				if (this.canvas.hasPointerCapture(event.pointerId)) {
-					this.canvas.releasePointerCapture(event.pointerId);
+				if (this.canvas.hasPointerCapture?.(event.pointerId)) {
+					this.canvas.releasePointerCapture?.(event.pointerId);
 				}
 			} catch {}
 		}
@@ -276,6 +285,10 @@ class Live2DEngineImpl implements Live2DEngine {
 		this.gesture.cancel(event.pointerId);
 	};
 
+	private readonly onCanvasLostPointerCapture = (event: PointerEvent): void => {
+		this.gesture.cancel(event.pointerId);
+	};
+
 	private readonly onCanvasWheel = (event: WheelEvent): void => {
 		event.preventDefault();
 		if (!this.camera) return;
@@ -298,7 +311,7 @@ class Live2DEngineImpl implements Live2DEngine {
 		if (this.domListenersBound) return;
 		if (typeof window !== 'undefined') {
 			window.addEventListener('pointermove', this.onWindowPointerMove, { passive: true });
-			window.addEventListener('blur', this.onPointerLeaveWindow);
+			window.addEventListener('blur', this.onWindowBlur);
 		}
 		if (typeof document !== 'undefined' && document.documentElement) {
 			document.documentElement.addEventListener('pointerleave', this.onPointerLeaveWindow);
@@ -307,6 +320,7 @@ class Live2DEngineImpl implements Live2DEngine {
 		canvas.addEventListener('pointermove', this.onCanvasPointerMove);
 		canvas.addEventListener('pointerup', this.onCanvasPointerUp);
 		canvas.addEventListener('pointercancel', this.onCanvasPointerCancel);
+		canvas.addEventListener('lostpointercapture', this.onCanvasLostPointerCapture);
 		canvas.addEventListener('wheel', this.onCanvasWheel, { passive: false });
 		this.domListenersBound = true;
 	}
@@ -315,7 +329,7 @@ class Live2DEngineImpl implements Live2DEngine {
 		if (!this.domListenersBound) return;
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('pointermove', this.onWindowPointerMove);
-			window.removeEventListener('blur', this.onPointerLeaveWindow);
+			window.removeEventListener('blur', this.onWindowBlur);
 		}
 		if (typeof document !== 'undefined' && document.documentElement) {
 			document.documentElement.removeEventListener('pointerleave', this.onPointerLeaveWindow);
@@ -325,6 +339,7 @@ class Live2DEngineImpl implements Live2DEngine {
 			this.canvas.removeEventListener('pointermove', this.onCanvasPointerMove);
 			this.canvas.removeEventListener('pointerup', this.onCanvasPointerUp);
 			this.canvas.removeEventListener('pointercancel', this.onCanvasPointerCancel);
+			this.canvas.removeEventListener('lostpointercapture', this.onCanvasLostPointerCapture);
 			this.canvas.removeEventListener('wheel', this.onCanvasWheel);
 		}
 		this.gesture.cancel();

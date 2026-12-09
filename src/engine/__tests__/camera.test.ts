@@ -83,4 +83,25 @@ describe('CameraController', () => {
 		expect(cam.getPan().x).toBeCloseTo(0, 5);
 		expect(cam.getPan().y).toBeCloseTo(0, 5);
 	});
+
+	it('reserves top badge clearance on narrow/bottom-drawer viewports without altering desktop framing', () => {
+		const cam = new CameraController(TEST_PRESETS);
+		cam.setViewportInset({ right: 360, bottom: 0 }, 0);
+		expect(cam.computeTransform(1440, 900).screenCenterY).toBeCloseTo(450, 4);
+
+		for (const bottomInset of [112, 422]) {
+			const narrowCam = new CameraController(TEST_PRESETS);
+			narrowCam.setViewportInset({ right: 0, bottom: bottomInset }, 0);
+			const [, ahogeTopY] = narrowCam.logicalToScreen(544, 71.124, 390, 844);
+			expect(ahogeTopY).toBeGreaterThanOrEqual(46);
+		}
+	});
+
+	it('clamps extreme desktop right pan so the character stays inside the visible stage area', () => {
+		const cam = new CameraController(TEST_PRESETS);
+		cam.setViewportInset({ right: 360, bottom: 0 }, 0);
+		cam.panByScreenDelta(5000, 0, 1440, 900, 0);
+		const [centerSx] = cam.logicalToScreen(544, 420, 1440, 900);
+		expect(1080 - centerSx).toBeGreaterThanOrEqual(180);
+	});
 });

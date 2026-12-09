@@ -14,6 +14,15 @@ const PARALLAX_GAIN_Y = 1.4;
 const CYLINDER_ASYM_X = 0.35;
 const CYLINDER_ASYM_Y = 0.18;
 const PHYSICS_ARC_COMP = 0.12;
+const EYE_LID_DEFAULT_MIN_THICKNESS = 0.14;
+const SCLERA_FADE_END_OPEN = 0.02;
+const SCLERA_FADE_START_OPEN = 0.12;
+const GLASSES_MAX_DEPTH_X = 0.44;
+const GLASSES_DEPTH_Y = 0.27;
+const HAIR_BACK_CROWN_DEPTH_X = 0.22;
+const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.30;
+const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.18;
+const HAIR_BACK_UP_CROWN_DEPTH_Y = -0.04;
 
 export interface RigidTransform2D {
 	readonly tx: number;
@@ -72,6 +81,15 @@ const DEFORMER_STAGE_ORDER: Readonly<Record<RigDeformer['type'], number>> = {
 
 function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+	const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+	return t * t * (3 - 2 * t);
+}
+
+function isEyeLidPart(partId: string): boolean {
+	return partId === 'eye_left_lid' || partId === 'eye_right_lid';
 }
 
 export function createDefaultParams(): Record<ModelParamId, number> {
@@ -337,7 +355,8 @@ function applyDeformerToVertices(
 			const raw = clamp(params[deformer.param], 0, 1);
 			const squash = deformer.invert ? 1 - raw : raw;
 			if (squash <= 1e-6) return;
-			const minT = deformer.minThickness ?? 0;
+			const minT =
+				deformer.minThickness ?? (isEyeLidPart(part.id) ? EYE_LID_DEFAULT_MIN_THICKNESS : 0);
 			const keep = 1 - squash * (1 - minT);
 			const midY = part.bounds.y + part.bounds.height * 0.5;
 			for (let i = 0; i < positions.length; i += 2) {
@@ -421,8 +440,10 @@ function applyDeformerToVertices(
 			const sinPitch = Math.sin(pitchRad);
 			const cosPitch = Math.cos(pitchRad);
 
-			const dxParallax = deformer.depth * sinYaw * radius * PARALLAX_GAIN_X;
-			const dyParallax = -deformer.depth * sinPitch * radius * PARALLAX_GAIN_Y;
+			const isGlasses = part.id === 'glasses';
+			const isBackHair = !isBody && deformer.depth < 0 && part.id === 'hair_back';
+			const baseDepthX = isGlasses ? Math.min(deformer.depth, GLASSES_MAX_DEPTH_X) : deformer.depth;
+			const baseDepthY = isGlasses ? GLASSES_DEPTH_Y : deformer.depth;
 			const scaleCosX = 1 - deformer.cylinderSquash * (1 - cosYaw);
 			const scaleCosY = 1 - deformer.cylinderSquash * (1 - cosPitch);
 
@@ -434,6 +455,27 @@ function applyDeformerToVertices(
 				const rx = clamp(dx / radius, -1.5, 1.5);
 				const ry = clamp(dy / radius, -1.5, 1.5);
 
+				let depthX = baseDepthX;
+				let depthY = baseDepthY;
+				if (isBackHair) {
+					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+					const tX = smoothstep(0.0, 0.55, v);
+					depthX = HAIR_BACK_CROWN_DEPTH_X + (deformer.depth - HAIR_BACK_CROWN_DEPTH_X) * tX;
+					if (sinPitch < 0) {
+						const tDown = smoothstep(0.05, 0.78, v);
+						depthY =
+							HAIR_BACK_DOWN_CROWN_DEPTH_Y +
+							(HAIR_BACK_DOWN_TIP_DEPTH_Y - HAIR_BACK_DOWN_CROWN_DEPTH_Y) * tDown;
+					} else {
+						const tUp = smoothstep(0.0, 0.5, v);
+						depthY =
+							HAIR_BACK_UP_CROWN_DEPTH_Y +
+							(deformer.depth - HAIR_BACK_UP_CROWN_DEPTH_Y) * tUp;
+					}
+				}
+
+				const dxParallax = depthX * sinYaw * radius * PARALLAX_GAIN_X;
+				const dyParallax = -depthY * sinPitch * radius * PARALLAX_GAIN_Y;
 				const factorX = scaleCosX - CYLINDER_ASYM_X * deformer.cylinderSquash * sinYaw * rx;
 				const factorY = scaleCosY + CYLINDER_ASYM_Y * deformer.cylinderSquash * sinPitch * ry;
 
@@ -464,7 +506,17 @@ function resolveOpacity(part: RigPart, params: Readonly<Record<ModelParamId, num
 	if (part.opacityParam) {
 		return clamp(params[part.opacityParam], 0, 1);
 	}
-	return part.defaultVisible ? 1 : 0;
+	if (!part.defaultVisible) return 0;
+	if (part.id === 'eye_left_sclera' || part.id === 'eye_right_sclera') {
+		const open =
+			part.id === 'eye_left_sclera' ? params.ParamEyeLOpen : params.ParamEyeROpen;
+		return clamp(
+			(open - SCLERA_FADE_END_OPEN) / (SCLERA_FADE_START_OPEN - SCLERA_FADE_END_OPEN),
+			0,
+			1,
+		);
+	}
+	return 1;
 }
 
 function sampleParentPhysicsOffset(

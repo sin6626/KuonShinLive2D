@@ -143,6 +143,52 @@ const anglesAfterDrag = await page.evaluate(() =>
 );
 const dragHairDelta = Math.abs((anglesAfterDrag.hair_bangs || 0) - (anglesBeforeDrag.hair_bangs || 0));
 
+// BUG-06 回归：按下拖动后不发 pointerup，直接以 buttons=0 移回画布断言零粘连拖拽
+await page.cdp('Input.dispatchMouseEvent', {
+	type: 'mouseMoved',
+	x: 520,
+	y: 450,
+	pointerType: 'mouse',
+});
+await page.cdp('Input.dispatchMouseEvent', {
+	type: 'mousePressed',
+	x: 520,
+	y: 450,
+	button: 'left',
+	buttons: 1,
+	clickCount: 1,
+	pointerType: 'mouse',
+});
+await page.cdp('Input.dispatchMouseEvent', {
+	type: 'mouseMoved',
+	x: 570,
+	y: 470,
+	buttons: 1,
+	pointerType: 'mouse',
+});
+await page.waitForTimeout(40);
+const faceBeforeNoBtnHover = await page.evaluate(() =>
+	window.__KUON_SHIN_ENGINE__.debug.hitAreaClientPoint('face'),
+);
+await page.cdp('Input.dispatchMouseEvent', {
+	type: 'mouseMoved',
+	x: 260,
+	y: 200,
+	buttons: 0,
+	pointerType: 'mouse',
+});
+await page.waitForTimeout(40);
+const faceAfterNoBtnHover = await page.evaluate(() =>
+	window.__KUON_SHIN_ENGINE__.debug.hitAreaClientPoint('face'),
+);
+const stickyDragShiftPx =
+	faceBeforeNoBtnHover && faceAfterNoBtnHover
+		? Math.hypot(
+				faceAfterNoBtnHover.x - faceBeforeNoBtnHover.x,
+				faceAfterNoBtnHover.y - faceBeforeNoBtnHover.y,
+		  )
+		: -1;
+
 await page.evaluate(() => {
 	document.querySelector('button[aria-label="重置镜头"]')?.click();
 });
@@ -489,6 +535,7 @@ console.log(
 				zoomMax: Number(zoomMax.toFixed(3)),
 				zoomMin: Number(zoomMin.toFixed(3)),
 				dragHairDelta: Number(dragHairDelta.toFixed(3)),
+				stickyDragShiftPx: Number(stickyDragShiftPx.toFixed(3)),
 				zoomAfterReset,
 			},
 			ac08: { maxPeakDeg: Number(maxPeakDeg.toFixed(3)), convergedMaxDeg },

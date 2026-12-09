@@ -301,8 +301,10 @@ function evaluateAssertions(staticGates, s1, s2, s3, s4, s5) {
 			s3.ac12.zoomMin >= 0.499 &&
 			s3.ac12.zoomMin <= 0.6 &&
 			s3.ac12.dragHairDelta < 0.5 &&
+			s3.ac12.stickyDragShiftPx >= 0 &&
+			s3.ac12.stickyDragShiftPx < 1 &&
 			Math.abs(s3.ac12.zoomAfterReset - 1) < 0.03,
-		`zoomRange=[${s3.ac12.zoomMin}, ${s3.ac12.zoomMax}], dragHairDelta=${s3.ac12.dragHairDelta}, reset=${s3.ac12.zoomAfterReset}`,
+		`zoomRange=[${s3.ac12.zoomMin}, ${s3.ac12.zoomMax}], dragHairDelta=${s3.ac12.dragHairDelta}, stickyShift=${s3.ac12.stickyDragShiftPx}px, reset=${s3.ac12.zoomAfterReset}`,
 	);
 	push(
 		'AC-13_idle15_pointer_hits',

@@ -152,4 +152,156 @@ describe('Live2DEngine public entry (src/engine/index.ts)', () => {
 		expect(engine.getState().inputMode).toBe('pointer');
 		engine.destroy();
 	});
+
+	it('cancels canvas drag on buttons=0 mouse move, lostpointercapture, and window blur without sticky drag', () => {
+		const canvasListeners = new Map<string, Set<(e: unknown) => void>>();
+		const windowListeners = new Map<string, Set<(e: unknown) => void>>();
+		const addMap = (map: Map<string, Set<(e: unknown) => void>>, type: string, fn: (e: unknown) => void) => {
+			let set = map.get(type);
+			if (!set) {
+				set = new Set();
+				map.set(type, set);
+			}
+			set.add(fn);
+		};
+		const emitMap = (map: Map<string, Set<(e: unknown) => void>>, type: string, event: unknown) => {
+			for (const fn of map.get(type) ?? []) fn(event);
+		};
+
+		const origWindow = globalThis.window;
+		const origFetch = globalThis.fetch;
+		const stubWindow = {
+			innerWidth: 1440,
+			innerHeight: 900,
+			devicePixelRatio: 1,
+			location: { search: '' },
+			addEventListener: (t: string, fn: (e: unknown) => void) => addMap(windowListeners, t, fn),
+			removeEventListener: (t: string, fn: (e: unknown) => void) => windowListeners.get(t)?.delete(fn),
+		};
+		const stubGl = {
+			VERTEX_SHADER: 1,
+			FRAGMENT_SHADER: 2,
+			COMPILE_STATUS: 3,
+			LINK_STATUS: 4,
+			createShader: () => ({}),
+			shaderSource: () => {},
+			compileShader: () => {},
+			getShaderParameter: () => true,
+			createProgram: () => ({}),
+			attachShader: () => {},
+			detachShader: () => {},
+			bindAttribLocation: () => {},
+			linkProgram: () => {},
+			getProgramParameter: () => true,
+			getUniformLocation: () => ({}),
+			deleteShader: () => {},
+			deleteProgram: () => {},
+			getExtension: () => null,
+		};
+		const stubCanvas = {
+			style: { touchAction: '' },
+			getContext: () => stubGl,
+			addEventListener: (t: string, fn: (e: unknown) => void) => addMap(canvasListeners, t, fn),
+			removeEventListener: (t: string, fn: (e: unknown) => void) => canvasListeners.get(t)?.delete(fn),
+			setPointerCapture: () => {},
+			hasPointerCapture: () => false,
+			releasePointerCapture: () => {},
+			getBoundingClientRect: () => ({ left: 0, top: 0, width: 1440, height: 900 }),
+			width: 1440,
+			height: 900,
+			clientWidth: 1440,
+			clientHeight: 900,
+		} as unknown as HTMLCanvasElement;
+
+		Object.defineProperty(globalThis, 'window', { configurable: true, value: stubWindow });
+		globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch;
+
+		const engine = createLive2DEngine();
+		try {
+			engine.attach(stubCanvas);
+			expect(canvasListeners.get('lostpointercapture')?.size).toBe(1);
+			expect(windowListeners.get('blur')?.size).toBe(1);
+
+			const gesture = (engine as unknown as { gesture: { activePointerId: number | null; dragging: boolean } })
+				.gesture;
+
+			emitMap(canvasListeners, 'pointerdown', {
+				pointerId: 1,
+				pointerType: 'mouse',
+				button: 0,
+				buttons: 1,
+				clientX: 400,
+				clientY: 400,
+				timeStamp: 10,
+			});
+			emitMap(canvasListeners, 'pointermove', {
+				pointerId: 1,
+				pointerType: 'mouse',
+				buttons: 1,
+				clientX: 460,
+				clientY: 420,
+			});
+			expect(gesture.dragging).toBe(true);
+
+			emitMap(canvasListeners, 'pointermove', {
+				pointerId: 1,
+				pointerType: 'mouse',
+				buttons: 0,
+				clientX: 500,
+				clientY: 430,
+			});
+			expect(gesture.dragging).toBe(false);
+			expect(gesture.activePointerId).toBeNull();
+
+			emitMap(canvasListeners, 'pointerdown', {
+				pointerId: 2,
+				pointerType: 'mouse',
+				button: 0,
+				buttons: 1,
+				clientX: 400,
+				clientY: 400,
+				timeStamp: 20,
+			});
+			emitMap(canvasListeners, 'pointermove', {
+				pointerId: 2,
+				pointerType: 'mouse',
+				buttons: 1,
+				clientX: 460,
+				clientY: 420,
+			});
+			expect(gesture.dragging).toBe(true);
+			emitMap(canvasListeners, 'lostpointercapture', { pointerId: 2 });
+			expect(gesture.dragging).toBe(false);
+			expect(gesture.activePointerId).toBeNull();
+
+			emitMap(canvasListeners, 'pointerdown', {
+				pointerId: 3,
+				pointerType: 'mouse',
+				button: 0,
+				buttons: 1,
+				clientX: 400,
+				clientY: 400,
+				timeStamp: 30,
+			});
+			emitMap(canvasListeners, 'pointermove', {
+				pointerId: 3,
+				pointerType: 'mouse',
+				buttons: 1,
+				clientX: 460,
+				clientY: 420,
+			});
+			expect(gesture.dragging).toBe(true);
+			emitMap(windowListeners, 'blur', {});
+			expect(gesture.dragging).toBe(false);
+			expect(gesture.activePointerId).toBeNull();
+
+			engine.destroy();
+			expect(canvasListeners.get('lostpointercapture')?.size).toBe(0);
+			expect(windowListeners.get('blur')?.size).toBe(0);
+		} finally {
+			engine.destroy();
+			Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
+			globalThis.fetch = origFetch;
+		}
+	});
 });

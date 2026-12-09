@@ -191,19 +191,99 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 			ParamEyeLOpen: 0,
 			ParamEyeROpen: 0,
 		});
-		const leftSclera = closedEyeFrame.byId.get('eye_left_sclera')!;
-		const leftLid = closedEyeFrame.byId.get('eye_left_lid')!;
-		const eyeCurve = leftSclera.part.eyeCloseCurve!;
-		for (let i = 0; i < leftSclera.positions.length; i += 2) {
-			const x = leftSclera.positions[i] ?? 0;
-			const y = leftSclera.positions[i + 1] ?? 0;
-			expect(Math.abs(y - sampleCurveY(eyeCurve, x))).toBeLessThan(1e-4);
+		for (const scleraId of ['eye_left_sclera', 'eye_right_sclera'] as const) {
+			const sclera = closedEyeFrame.byId.get(scleraId)!;
+			const eyeCurve = sclera.part.eyeCloseCurve!;
+			expect(sclera.opacity).toBe(0);
+			for (let i = 0; i < sclera.positions.length; i += 2) {
+				const x = sclera.positions[i] ?? 0;
+				const y = sclera.positions[i + 1] ?? 0;
+				expect(Math.abs(y - sampleCurveY(eyeCurve, x))).toBeLessThan(1e-4);
+			}
 		}
-		for (let i = 0; i < leftLid.positions.length; i += 2) {
-			const x = leftLid.positions[i] ?? 0;
-			const y = leftLid.positions[i + 1] ?? 0;
-			expect(Math.abs(y - sampleCurveY(eyeCurve, x))).toBeLessThan(1e-4);
+		for (const lidId of ['eye_left_lid', 'eye_right_lid'] as const) {
+			const lid = closedEyeFrame.byId.get(lidId)!;
+			const box = getBBox(lid.positions);
+			expect(box.maxY - box.minY).toBeGreaterThan(2.0);
+			expect(lid.opacity).toBe(1);
 		}
+
+		const smileClosedFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamEyeLOpen: 0,
+			ParamEyeROpen: 0,
+			ParamEyeLSmile: 1,
+			ParamEyeRSmile: 1,
+		});
+		for (const lidId of ['eye_left_lid', 'eye_right_lid'] as const) {
+			const box = getBBox(smileClosedFrame.byId.get(lidId)!.positions);
+			expect(box.maxY - box.minY).toBeGreaterThan(2.0);
+		}
+
+		const halfOpenFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamEyeLOpen: 0.4,
+			ParamEyeROpen: 0.4,
+		});
+		expect(halfOpenFrame.byId.get('eye_left_sclera')!.opacity).toBe(1);
+		expect(halfOpenFrame.byId.get('eye_right_sclera')!.opacity).toBe(1);
+	});
+
+	it('anchors hair_back crown on extreme downward diagonals and keeps glasses pitch-aligned with eyes', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+
+		for (const yaw of [-30, 0, 30]) {
+			const downFrame = evaluateRigMeshes(templates, {
+				...createDefaultParams(),
+				ParamAngleX: yaw,
+				ParamAngleY: -30,
+			});
+			const backMinY = getBBox(downFrame.byId.get('hair_back')!.positions).minY;
+			const sideMinY = Math.min(
+				getBBox(downFrame.byId.get('hair_side_left')!.positions).minY,
+				getBBox(downFrame.byId.get('hair_side_right')!.positions).minY,
+			);
+			expect(backMinY).toBeGreaterThanOrEqual(sideMinY - 4);
+		}
+
+		const restEyeY =
+			(getBBox(restFrame.byId.get('eye_left_sclera')!.positions).minY +
+				getBBox(restFrame.byId.get('eye_left_sclera')!.positions).maxY) *
+			0.5;
+		const restGlassesY =
+			(getBBox(restFrame.byId.get('glasses')!.positions).minY +
+				getBBox(restFrame.byId.get('glasses')!.positions).maxY) *
+			0.5;
+
+		for (const [yaw, pitch] of [
+			[-30, -30],
+			[30, 30],
+		] as const) {
+			const poseFrame = evaluateRigMeshes(templates, {
+				...createDefaultParams(),
+				ParamAngleX: yaw,
+				ParamAngleY: pitch,
+				ParamGlassesVisible: 1,
+			});
+			const eyeBox = getBBox(poseFrame.byId.get('eye_left_sclera')!.positions);
+			const glassesBox = getBBox(poseFrame.byId.get('glasses')!.positions);
+			const eyeShiftY = (eyeBox.minY + eyeBox.maxY) * 0.5 - restEyeY;
+			const glassesShiftY = (glassesBox.minY + glassesBox.maxY) * 0.5 - restGlassesY;
+			expect(Math.abs(glassesShiftY - eyeShiftY)).toBeLessThan(3.0);
+		}
+
+		const yaw30Frame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamAngleX: 30,
+			ParamGlassesVisible: 1,
+		});
+		const glassesShiftX =
+			meanX(yaw30Frame.byId.get('glasses')!.positions) -
+			meanX(restFrame.byId.get('glasses')!.positions);
+		const eyeShiftX =
+			meanX(yaw30Frame.byId.get('eye_left_sclera')!.positions) -
+			meanX(restFrame.byId.get('eye_left_sclera')!.positions);
+		expect(glassesShiftX).toBeGreaterThan(eyeShiftX);
 	});
 
 	it('keeps hairclip_moon strictly rigid while tracking deformed hair_bangs', () => {

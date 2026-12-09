@@ -65,6 +65,7 @@
 	--switch-inset: 2px;
 	--seg-inset: 2px;
 	--space-half: 2px;
+	--chip-tracking: -0.02em;
 	--size-handle-area: 20px;
 	--size-handle-w: 36px;
 	--size-handle-h: 4px;
@@ -123,6 +124,8 @@
 		display: grid;
 		place-items: center;
 		pointer-events: none;
+		/* 窄屏抽屉挂在 body 末尾的 Portal 里；提示与说明卡要压在它上面 */
+		z-index: 1;
 	}
 
 	/* 舞台角标：一行灰字，数字段定宽，输入模式在最后 */
@@ -266,6 +269,20 @@
 		background: var(--color-surface-raised);
 		box-shadow: var(--shadow-float);
 		white-space: nowrap;
+	}
+
+	/* 窄屏 90% 档：抽屉盖过可见区，提示改贴视口底部，浮在抽屉上，用强对比细边与抽屉分层 */
+	[data-drawer-over-stage] .stage-float {
+		bottom: calc(var(--stage-float-gap) - var(--stage-inset-bottom));
+	}
+
+	[data-drawer-over-stage] :is(.pill, .stage-toast, .stage-card) {
+		box-shadow: 0 0 0 1px var(--color-strong);
+	}
+
+	/* 盖在抽屉上的状态条挡住点击，不让手指穿过去改到下面的滑块 */
+	[data-drawer-over-stage] .stage-float:not([data-hidden]) .pill {
+		pointer-events: auto;
 	}
 
 	.stage-toast-viewport {
@@ -646,11 +663,11 @@
 		background: var(--color-on-accent);
 	}
 
-	/* 表情：5 格一行等宽 */
+	/* 表情：5 格一行等宽；桌面 360 面板里 4 字格容易贴边，格距用 2、字距略收，两侧各留约 3.5px */
 	.chips {
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: var(--space-1);
+		gap: var(--space-half);
 	}
 
 	.chip {
@@ -661,6 +678,7 @@
 		background: transparent;
 		box-shadow: inset 0 0 0 1px var(--color-separator);
 		font: var(--type-chip);
+		letter-spacing: var(--chip-tracking);
 		color: var(--color-text-secondary);
 		white-space: nowrap;
 		cursor: pointer;

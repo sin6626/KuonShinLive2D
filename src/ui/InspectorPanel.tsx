@@ -92,12 +92,21 @@ function NarrowDrawer({ state }: { state: EngineUiState }) {
 
 	// 只在吸附落定后调用一次（拖动中不调用）；抽屉过半屏后构图不再缩小
 	useLayoutEffect(() => {
-		// Base UI 吸附点 ≤ 1 是视口高的比例，> 1 是像素
-		const apply = () =>
-			applyViewportInset({ right: 0, bottom: Math.min(snap <= 1 ? snap * innerHeight : snap, innerHeight * 0.5) });
+		const root = document.documentElement;
+		const apply = () => {
+			// Base UI 吸附点 ≤ 1 是视口高的比例，> 1 是像素
+			const height = snap <= 1 ? snap * innerHeight : snap;
+			const bottom = Math.min(height, innerHeight * 0.5);
+			applyViewportInset({ right: 0, bottom });
+			// 抽屉盖过舞台可见区（90% 档）时，舞台提示改贴视口底部、浮在抽屉之上
+			root.toggleAttribute('data-drawer-over-stage', height > bottom);
+		};
 		apply();
 		addEventListener('resize', apply);
-		return () => removeEventListener('resize', apply);
+		return () => {
+			removeEventListener('resize', apply);
+			root.removeAttribute('data-drawer-over-stage');
+		};
 	}, [snap]);
 
 	return (

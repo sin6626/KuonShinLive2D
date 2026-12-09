@@ -62,7 +62,7 @@
     2. `deformer.test.ts` 实证：加载真实 `assets/rig/shin.rig.json`，`ParamAngleX = 30` 时 `hair_bangs`、`face_base`、`hair_back` 锚点水平位移依次递减且 `hair_back` 符号与 `hair_bangs` 相反，画面右半脸与右眼眶横向跨度较中心态收窄；`ParamAngleZ = 30` 时 `face_base`、`hair_bangs`、`eye_left_iris` 顶点绕头部枢轴（`545.878, 338.253`）旋转 `30°`（容差 `±0.5°`），`neck` 旋转约 `5.4°`；默认态 `mouth` 压扁曲线与 `closeCurve` 偏差 `<= 2.0` 逻辑像素；`hairclip_moon` 在前刘海大幅摆动时边长比不变；遍历 `AC-03` 全部极值组合输出零 `NaN` 且 `neck` 与 `face_base` 保持重叠衔接。
     3. `physics.test.ts` 实证：在 `physicsScale = 1.0` 往复拨动 `ParamAngleX` 与 `ParamBodyAngleX` 后停在零位及非零位，7 条链全部出现峰值滞后与 1 至 3 次幅度 `>= 0.5°` 的衰减回弹，且停止输入 `2.0` 秒内全部摆角 `< 0.5°`；在 `physicsScale = 0`、`1.0`、`2.0` 与单步注入 `dt = 5.0` 秒（模拟切后台 5 秒）时零 `NaN`、零发散、摆角不超 `maxAngleDeg`，`physicsScale = 0` 平滑归零。
 
-- [ ] **T03** `[Main]` WebGL2 渲染管线、眼白 Stencil 遮罩、镜头系统与热区命中
+- [x] **T03** `[Main]` WebGL2 渲染管线、眼白 Stencil 遮罩、镜头系统与热区命中
   - **目标**：实现原生 WebGL2 渲染器（含 rig 与贴图加载器）、眼白 Stencil 遮罩与同步离屏 FBO `#FF00FF` 调试采样、透明画布与上下文恢复、镜头预设及 `setViewportInset` 构图、变形后点击热区命中检测，并通过浏览器冒烟截图验证渲染实效。
   - **涉及文件**：
     - `src/engine/renderer.ts`

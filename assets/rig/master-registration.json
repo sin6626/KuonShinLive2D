@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "logicalCanvas": {
+    "width": 1088,
+    "height": 1632
+  },
+  "sources": {
+    "bodyMaster": {
+      "path": "assets/master/shin-live2d-master.png",
+      "width": 1088,
+      "height": 1632,
+      "textureScale": 1.0
+    },
+    "headMaster": {
+      "path": "assets/master/shin-live2d-master-head.png",
+      "width": 1254,
+      "height": 1254,
+      "textureScale": 2.860412
+    }
+  },
+  "headToLogicalTransform": {
+    "scale": 0.3496,
+    "offsetX": 328.9516,
+    "offsetY": 47.0016,
+    "formula": "logical = headPixel * scale + offset"
+  },
+  "headMasterBoundsInLogical": {
+    "x": 328.9516,
+    "y": 47.0016,
+    "width": 438.3984,
+    "height": 438.3984
+  },
+  "headCoreBoundsInHeadPixels": {
+    "x": 132,
+    "y": 74,
+    "width": 955,
+    "height": 979,
+    "fullForegroundBbox": {
+      "x": 132,
+      "y": 74,
+      "width": 955,
+      "height": 1180
+    }
+  },
+  "headCoreBoundsInLogical": {
+    "x": 375.0988,
+    "y": 72.872,
+    "width": 333.868,
+    "height": 342.2584
+  },
+  "compositeBlend": {
+    "shoulderFeatherStartHeadYRatio": 0.848,
+    "shoulderFeatherEndHeadYRatio": 0.864,
+    "centerFeatherStartHeadYRatio": 0.935,
+    "centerFeatherEndHeadYRatio": 0.962,
+    "centerHalfWidthRatioRange": [
+      0.172,
+      0.215
+    ],
+    "outerCardiganCutoffHeadYRatio": 0.842,
+    "compositeRefPath": ".workflow/master-composite-ref.png",
+    "checkCollagePath": ".workflow/master-registration-check.png"
+  },
+  "metrics": {
+    "combinedObjective": 0.641754,
+    "grayZnccCore": 0.847194,
+    "gradZnccCore": 0.435005,
+    "grayZnccFace": 0.924679,
+    "gradZnccFace": 0.527822,
+    "rgbMaeCore": 20.489,
+    "rgbRmseCore": 36.771,
+    "rgbMaeFace": 13.777,
+    "maxChDiffP90Core": 68.48,
+    "silhouetteIoUCore": 0.949959
+  }
+}

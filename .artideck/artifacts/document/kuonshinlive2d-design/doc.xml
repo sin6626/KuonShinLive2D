@@ -1,0 +1,1603 @@
+<doc>
+  <h1 id="63QXgy9j">久遠真 Live2D 调参台 · 设计定稿</h1>
+  <p id="MykHd48a">这份文档说明 <code>src/ui/</code> 要做成什么样：一个让久遠真站在夜色舞台上、右侧一张安静调参台的本地 Web Demo，桌面 1440 × 900 与窄屏 390 × 844 两种版式，包含 PRD §4.4-6 规定的全部状态。它把阶段 2 在 Ryugi 画板上逐步选定的方向、token、版式和组件规则写成实现者不用回头问人也能照着做的规则。</p>
+  <table id="HSckBDTm">
+    <tr>
+      <th>
+        <p>项</p>
+      </th>
+      <th>
+        <p>内容</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>状态</p>
+      </td>
+      <td>
+        <p>已批准（2026-12-09，含 5 项 Builder Check 裁决）；实现规则见仓库根目录 <code>DESIGN.md</code>，指针 <code>docs/ryugi/specs/2026-12-09-kuonshinlive2d-design.md</code></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>日期</p>
+      </td>
+      <td>
+        <p>2026-12-09</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>作者</p>
+      </td>
+      <td>
+        <p>UI Agent（claude-opus-5-5）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>范围</p>
+      </td>
+      <td>
+        <p>只覆盖 <code>src/ui/</code> 的界面与交互；引擎能力以 PRD 和 <code>TechStack.md</code> §5 的接口为准</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>画板</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" />（6 页：方向、Tokens、版式、组件规则、整页 · 桌面、整页 · 窄屏）</p>
+      </td>
+    </tr>
+  </table>
+  <h2 id="VdoqY0to">1. 意图、目标与边界</h2>
+  <p id="fMKyaENU">Sin 要在 Mac Mini 前一边看久遠真动，一边调她的 18 个参数。舞台和角色是主角，调参台只是旁边一排安静的仪表：读数要准、控件要稳、状态要说清楚，但不抢画面。</p>
+  <ul id="9U9Qf8w0">
+    <li id="Mzpiov6a"><b>目标：</b>覆盖 PRD §4.4 的全部控件（镜头两档、重置镜头、眼镜、三个输入模式开关、重置参数、5 组表情、18 条滑块与锁定标识）和 §4.4-6 的 7 种状态；宽屏与窄屏都可用；任何文案、读数变化都不推动控件（AC-19）。</li>
+    <li id="_hdsPMXl"><b>不做：</b>多主题皮肤切换、设置页、参数预设保存、Storybook / 组件画廊、国际化；V2 的通用模型工坊。</li>
+    <li id="wc2miPQO"><b>反目标：</b>甜美卖萌（粉蓝配色、表情符号、可爱插画）；HUD 式科技感面板（大写英文标签、发光描边）；为了「高级」而加的模糊玻璃、渐变、动画数字。</li>
+  </ul>
+  <p id="evdKJ8--"><b>约束：</b></p>
+  <ul id="fCiK_OII">
+    <li id="WIyu92Lx">技术栈锁定为「月下工坊」：Vite 8 + React 19 + TS 7 + Tailwind 4 + Base UI 1.9；18 条滑块用原生 <code>input type=&quot;range&quot;</code>；UI 动效只用 CSS transition 与 Base UI 的 <code>data-starting-style</code> / <code>data-ending-style</code>；字体 Geist Variable、Geist Mono Variable、霞鹜文楷 <code>lxgw-wenkai-webfont@1.7.0</code>；图标 Lucide。来源：<code>TechStack.md</code> §1。</li>
+    <li id="wbUBXcLk">实时数值（17 条模型参数、舞台角标里的倍率与帧率）由 <code>src/ui/live-readouts.ts</code> 每秒最多 30 次调用 <code>engine.readParams(buf)</code> 与读 <code>engine.stats</code> 直写 DOM，不进 React 状态（PRD §5）。React 只用 <code>useSyncExternalStore(engine.subscribe, engine.getState)</code> 消费低频状态。</li>
+    <li id="C1UV1X3z">主线程留给 WebGL2、Physics3 和 MediaPipe：动画只动 <code>transform</code> 和 <code>opacity</code>，从不逐帧改画布容器尺寸（AC-05）。</li>
+  </ul>
+  <h2 id="2VWNGQ6m">2. 视觉方向：夜路仪表</h2>
+  <p id="9uPIAqnL"><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="direction" /></p>
+  <p id="u4UsCcUF">第 1 步在三套方向（夜路仪表、手记本、天文台）里选定夜路仪表（<code>dir-moonlight</code>）。第 2 步又把灰阶从夜紫降到石墨，所以下面的「世界」一行按最终值写。</p>
+  <table id="eZOLJfws">
+    <tr>
+      <th>
+        <p>透镜</p>
+      </th>
+      <th>
+        <p>定稿</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>产品</p>
+      </td>
+      <td>
+        <p>Sin 在 Mac Mini 前看着久遠真调 18 个参数，眼睛一直在角色身上，面板只在需要时被读一眼。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>性格</p>
+      </td>
+      <td>
+        <p>冷静、精确、不抢戏。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>世界</p>
+      </td>
+      <td>
+        <p>十点半以后回寝室的夜路，月光从右上方来。界面灰阶是几乎中性的石墨（色相 296°，色度只有方向原值的 0.4 倍），夜紫只留在角色身上；唯一的强调色是发梢的月光奶白 <code>#f6ead0</code>（浅色主题换成开衫夜紫 <code>#3b2f5c</code>）。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>时刻</p>
+      </td>
+      <td>
+        <p>舞台本身：近黑的夜里，右上方落下一点月光（舞台底色上极淡的一团暖光，只在舞台上），照在她身上。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>签名</p>
+      </td>
+      <td>
+        <p>每条滑块轨道上，默认值的位置有一颗月光色小四角星；双击滑块回到它。正式四角星图形向 Sin 要图，要到之前用 Lucide <code>sparkle</code> 8px 占位。</p>
+      </td>
+    </tr>
+  </table>
+  <p id="if_Qa7gq">长期审美锚点（Sin 选定）：<a href="https://vercel.com/geist/colors">Vercel Geist · Colors</a>（10 档语义色阶与 alpha 浮层纪律）、<a href="https://www.unicorn.studio">Unicorn Studio</a>（舞台边小号灰字元信息、检查器行对齐）、<a href="https://rauno.me">Rauno Freiberg</a>（单一强调色、拖滑块移出控件不中断、高频控件不加动画）。</p>
+  <h2 id="4ddKpKj2">3. Tokens</h2>
+  <p id="XjhE0vr_"><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-color" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-type" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-density" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-depth" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-motion" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" board="t-sheet">token 总表</ref></p>
+  <p id="ipxVVU4b">第 2 步的选择：灰阶石墨 ×0.4（<code>t-color-graphite</code>，Sin 先点了夜紫后改为石墨）、界面 13 号字（<code>t-type-13</code>）、标准密度行高 32（<code>t-density-standard</code>）、浮层用表面台阶 + 1px 边（<code>t-depth-steps</code>）、动效快出慢收（<code>t-motion-moon</code>）。</p>
+  <p id="7nbReuCF"><b>唯一来源：</b>实现时把画板的 <code>.artideck/artifacts/artboard/kuonshinlive2d-design-system/pages/tokens.css</code> 原样落到 <code>src/ui/styles/tokens.css</code>，Tailwind 4 用 <code>@theme inline</code> 引用这些变量，组件里不出现任何裸色值、裸尺寸、裸时长。浅色值在 <code>:root, [data-appearance=&apos;light&apos;]</code>，深色值在 <code>[data-appearance=&apos;dark&apos;]</code>；颜色角色名写在 <code>:root, [data-appearance]</code> 上，让每个带明暗属性的元素重新解析（否则深色区块会拿到浅色值）；与明暗无关的 token 只写在 <code>:root</code>。V1 固定深色：<code>&lt;html data-appearance=&quot;dark&quot;&gt;</code> 写死，不跟随系统、不做切换按钮；浅色值保留在 token 里备用，V1 不验收。舞台底色与右上月光由界面画在画布容器上：<code>--color-stage</code> 打底，叠一层 <code>radial-gradient(ellipse 70% 60% at 92% -6%, var(--stage-moonlight), transparent 70%)</code>（<code>--stage-moonlight</code> 深色 <code>rgba(246,234,208,0.07)</code>，浅色 <code>transparent</code>），所以画布必须透明（见第 8 节交给 Main 的事项）。</p>
+  <p id="m_wSPTi6">色阶用法照 Geist：1–3 组件底（默认 / 悬停 / 按下），4–6 边框（默认 / 悬停 / 激活），7 强对比底，8 弱文字，9 次文字，10 主文字；bg-1 页面与调参台，bg-2 舞台。</p>
+  <h3 id="Ub8soL4U">3.1 颜色</h3>
+  <table id="2LrRafXD">
+    <tr>
+      <th>
+        <p>Token</p>
+      </th>
+      <th>
+        <p>浅色</p>
+      </th>
+      <th>
+        <p>深色</p>
+      </th>
+      <th>
+        <p>用途</p>
+      </th>
+      <th>
+        <p>画板</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-stage</code>（gray-bg2）</p>
+      </td>
+      <td>
+        <p><code>#ebebed</code></p>
+      </td>
+      <td>
+        <p><code>#0b0a0d</code></p>
+      </td>
+      <td>
+        <p>舞台底</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-bg</code>（gray-bg1）</p>
+      </td>
+      <td>
+        <p><code>#f7f6f8</code></p>
+      </td>
+      <td>
+        <p><code>#111015</code></p>
+      </td>
+      <td>
+        <p>页面、调参台底</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-surface</code>（gray-1）</p>
+      </td>
+      <td>
+        <p><code>#f0f0f2</code></p>
+      </td>
+      <td>
+        <p><code>#19171e</code></p>
+      </td>
+      <td>
+        <p>分段控件底、开关轨道</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-surface-hover</code>（gray-2）</p>
+      </td>
+      <td>
+        <p><code>#ebebed</code></p>
+      </td>
+      <td>
+        <p><code>#1e1c24</code></p>
+      </td>
+      <td>
+        <p>悬停</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-surface-active</code>（gray-3）</p>
+      </td>
+      <td>
+        <p><code>#e6e6e9</code></p>
+      </td>
+      <td>
+        <p><code>#222029</code></p>
+      </td>
+      <td>
+        <p>按下、开关关闭态轨道</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-surface-raised</code></p>
+      </td>
+      <td>
+        <p><code>#ffffff</code></p>
+      </td>
+      <td>
+        <p><code>#1e1c24</code></p>
+      </td>
+      <td>
+        <p>提示、tooltip、说明卡、窄屏抽屉</p>
+      </td>
+      <td>
+        <p>t-depth-steps</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-separator</code>（gray-4）</p>
+      </td>
+      <td>
+        <p><code>#dbdade</code></p>
+      </td>
+      <td>
+        <p><code>#2e2c36</code></p>
+      </td>
+      <td>
+        <p>分区线、控件描边</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-border-hover</code>（gray-5）</p>
+      </td>
+      <td>
+        <p><code>#cecdd2</code></p>
+      </td>
+      <td>
+        <p><code>#3a3742</code></p>
+      </td>
+      <td>
+        <p>描边悬停</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-border-active</code>（gray-6）</p>
+      </td>
+      <td>
+        <p><code>#bebdc3</code></p>
+      </td>
+      <td>
+        <p><code>#484650</code></p>
+      </td>
+      <td>
+        <p>描边激活、抽屉把手</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-strong</code>（gray-7）</p>
+      </td>
+      <td>
+        <p><code>#8d8b94</code></p>
+      </td>
+      <td>
+        <p><code>#6a6772</code></p>
+      </td>
+      <td>
+        <p>禁用拇指、强对比底</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-text-tertiary</code>（gray-8）</p>
+      </td>
+      <td>
+        <p><code>#6a6772</code></p>
+      </td>
+      <td>
+        <p><code>#898692</code></p>
+      </td>
+      <td>
+        <p>弱文字：分区标题、舞台角标、计数</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-text-secondary</code>（gray-9）</p>
+      </td>
+      <td>
+        <p><code>#4d4b55</code></p>
+      </td>
+      <td>
+        <p><code>#a8a6af</code></p>
+      </td>
+      <td>
+        <p>次文字：读数、未选档位、滑块已填充段</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-text</code>（gray-10）</p>
+      </td>
+      <td>
+        <p><code>#151419</code></p>
+      </td>
+      <td>
+        <p><code>#ebeaee</code></p>
+      </td>
+      <td>
+        <p>主文字、滑块拇指</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-accent</code></p>
+      </td>
+      <td>
+        <p><code>#3b2f5c</code></p>
+      </td>
+      <td>
+        <p><code>#f6ead0</code></p>
+      </td>
+      <td>
+        <p>只用于：当前镜头档位、当前表情、开着的开关、锁定标识、默认值星标、焦点环</p>
+      </td>
+      <td>
+        <p>dir-moonlight</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-accent-hover</code></p>
+      </td>
+      <td>
+        <p><code>#4a3d70</code></p>
+      </td>
+      <td>
+        <p><code>#fff6e2</code></p>
+      </td>
+      <td>
+        <p>选中项悬停</p>
+      </td>
+      <td>
+        <p>dir-moonlight</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-on-accent</code></p>
+      </td>
+      <td>
+        <p><code>#f6ead0</code></p>
+      </td>
+      <td>
+        <p><code>#110e1b</code></p>
+      </td>
+      <td>
+        <p>强调色上的字与开关圆点</p>
+      </td>
+      <td>
+        <p>dir-moonlight</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-focus</code></p>
+      </td>
+      <td>
+        <p>= accent</p>
+      </td>
+      <td>
+        <p>= accent</p>
+      </td>
+      <td>
+        <p>键盘焦点环 2px，离控件 2px</p>
+      </td>
+      <td>
+        <p>dir-moonlight</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-negative</code></p>
+      </td>
+      <td>
+        <p><code>#c62f36</code></p>
+      </td>
+      <td>
+        <p><code>#f2726f</code></p>
+      </td>
+      <td>
+        <p>加载失败原因</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-warning</code></p>
+      </td>
+      <td>
+        <p><code>#9a5b00</code></p>
+      </td>
+      <td>
+        <p><code>#e9b764</code></p>
+      </td>
+      <td>
+        <p>未检测到人脸的圆点</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-positive</code></p>
+      </td>
+      <td>
+        <p><code>#117a45</code></p>
+      </td>
+      <td>
+        <p><code>#5fcf98</code></p>
+      </td>
+      <td>
+        <p>面捕中（角标模式段）</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--gray-alpha-1</code>…<code>-6</code></p>
+      </td>
+      <td>
+        <p><code>rgba(21,20,25,α)</code></p>
+      </td>
+      <td>
+        <p><code>rgba(235,234,238,α)</code></p>
+      </td>
+      <td>
+        <p>α = 0.03 / 0.05 / 0.07 / 0.10 / 0.14 / 0.20；只在要透出背后舞台时用</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-fill</code></p>
+      </td>
+      <td>
+        <p>alpha 2</p>
+      </td>
+      <td>
+        <p>alpha 2</p>
+      </td>
+      <td>
+        <p>舞台上的浮动填充</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-hairline-on-stage</code></p>
+      </td>
+      <td>
+        <p>alpha 4</p>
+      </td>
+      <td>
+        <p>alpha 4</p>
+      </td>
+      <td>
+        <p>舞台上的细线</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>滑块轨道</p>
+      </td>
+      <td>
+        <p>alpha 5</p>
+      </td>
+      <td>
+        <p>alpha 5</p>
+      </td>
+      <td>
+        <p>未填充段；已填充段用 text-secondary</p>
+      </td>
+      <td>
+        <p>t-color-graphite</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--color-scrim</code></p>
+      </td>
+      <td>
+        <p><code>rgba(21,20,25,0.32)</code></p>
+      </td>
+      <td>
+        <p><code>rgba(11,10,13,0.64)</code></p>
+      </td>
+      <td>
+        <p>预留：模态遮罩（V1 抽屉是非模态，不用）</p>
+      </td>
+      <td>
+        <p>t-depth-steps</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--stage-moonlight</code></p>
+      </td>
+      <td>
+        <p><code>transparent</code></p>
+      </td>
+      <td>
+        <p><code>rgba(246,234,208,0.07)</code></p>
+      </td>
+      <td>
+        <p>舞台右上的月光环境光（画布容器上的径向渐变）</p>
+      </td>
+      <td>
+        <p>dir-moonlight</p>
+      </td>
+    </tr>
+  </table>
+  <p id="hzVNw7k_">文字对比度（实测）：深色主 / 次 / 弱文字对页面 15.8 / 7.9 / 5.3 : 1，弱文字对组件底 5.0、对舞台 5.5；浅色 17.0 / 7.9 / 5.1 : 1，弱文字对组件底 4.9、对舞台 4.6。语义色对浮层底：深色失败 5.9、提醒 9.2，浅色失败 5.4、提醒 5.4；运行中对页面深色 9.8、浅色 5.0。全部不低于 4.5 : 1。</p>
+  <h3 id="dhE8CmxW">3.2 字体与字号</h3>
+  <table id="vYAZhOHV">
+    <tr>
+      <th>
+        <p>Token</p>
+      </th>
+      <th>
+        <p>值</p>
+      </th>
+      <th>
+        <p>用途</p>
+      </th>
+      <th>
+        <p>画板</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--font-ui</code></p>
+      </td>
+      <td>
+        <p>Geist Variable, PingFang SC</p>
+      </td>
+      <td>
+        <p>界面文字（拉丁 Geist，中文落到苹方）</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--font-mono</code></p>
+      </td>
+      <td>
+        <p>Geist Mono Variable</p>
+      </td>
+      <td>
+        <p>所有数字：读数、计数、角标</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--font-voice</code></p>
+      </td>
+      <td>
+        <p>LXGW WenKai</p>
+      </td>
+      <td>
+        <p>久遠真「说话」的地方：表情名、提示正文、说明卡正文</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-title</code></p>
+      </td>
+      <td>
+        <p>500 14/20</p>
+      </td>
+      <td>
+        <p>面板标题、提示标题、说明卡标题</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-body</code></p>
+      </td>
+      <td>
+        <p>400 13/20</p>
+      </td>
+      <td>
+        <p>开关名、参数名、按钮</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-label</code></p>
+      </td>
+      <td>
+        <p>400 12/16</p>
+      </td>
+      <td>
+        <p>分区标题、文字按钮、提示行</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-readout</code></p>
+      </td>
+      <td>
+        <p>400 12/16 mono</p>
+      </td>
+      <td>
+        <p>参数读数、计数</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-caption</code></p>
+      </td>
+      <td>
+        <p>400 12/16 mono</p>
+      </td>
+      <td>
+        <p>舞台角标</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-chip</code></p>
+      </td>
+      <td>
+        <p>400 14/20 文楷</p>
+      </td>
+      <td>
+        <p>表情名</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--type-voice</code></p>
+      </td>
+      <td>
+        <p>400 14/22 文楷</p>
+      </td>
+      <td>
+        <p>提示与说明卡正文</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+  </table>
+  <p id="oJf7bxpT">文楷只用 14px 及以上；所有数字用 Geist Mono 并开 <code>tabular-nums</code>；不用斜体（Geist 斜体 tnum 有字宽不等的已知问题）。</p>
+  <h3 id="ty2tRRPx">3.3 间距、尺寸、圆角、深度、动效</h3>
+  <table id="xB3h_Lhz">
+    <tr>
+      <th>
+        <p>Token</p>
+      </th>
+      <th>
+        <p>值</p>
+      </th>
+      <th>
+        <p>用途</p>
+      </th>
+      <th>
+        <p>画板</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--space-1/2/3/4/5/6/8/10</code></p>
+      </td>
+      <td>
+        <p>4 / 8 / 12 / 16 / 20 / 24 / 32 / 40</p>
+      </td>
+      <td>
+        <p>4px 网格，不出现其它间距</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--panel-padding</code></p>
+      </td>
+      <td>
+        <p>16</p>
+      </td>
+      <td>
+        <p>调参台左右内边距</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--section-gap</code></p>
+      </td>
+      <td>
+        <p>12</p>
+      </td>
+      <td>
+        <p>调参台分区间距</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-panel</code></p>
+      </td>
+      <td>
+        <p>360</p>
+      </td>
+      <td>
+        <p>调参台宽</p>
+      </td>
+      <td>
+        <p>l-width-360</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-row</code></p>
+      </td>
+      <td>
+        <p>32（窄屏 44）</p>
+      </td>
+      <td>
+        <p>滑块行、开关行、分组头</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-control</code></p>
+      </td>
+      <td>
+        <p>28（窄屏 40）</p>
+      </td>
+      <td>
+        <p>按钮、分段、表情格</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-lock</code></p>
+      </td>
+      <td>
+        <p>24（窄屏 40）</p>
+      </td>
+      <td>
+        <p>锁定标识槽位</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-readout</code></p>
+      </td>
+      <td>
+        <p>44</p>
+      </td>
+      <td>
+        <p>读数固定宽度（<code>-30.0</code> 实测 36px）</p>
+      </td>
+      <td>
+        <p>t-type-13</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--size-icon</code> / <code>--size-icon-sm</code></p>
+      </td>
+      <td>
+        <p>16 / 14</p>
+      </td>
+      <td>
+        <p>按钮图标 / 行内图标</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--radius-float</code></p>
+      </td>
+      <td>
+        <p>10</p>
+      </td>
+      <td>
+        <p>提示、说明卡、抽屉顶角</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--radius-control</code></p>
+      </td>
+      <td>
+        <p>6</p>
+      </td>
+      <td>
+        <p>按钮、分段外框（浮层 10 − 内边距 4）</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--radius-inner</code></p>
+      </td>
+      <td>
+        <p>4</p>
+      </td>
+      <td>
+        <p>分段里的选中块（控件 6 − 2）</p>
+      </td>
+      <td>
+        <p>t-density-standard</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--shadow-float</code></p>
+      </td>
+      <td>
+        <p>浅：<code>0 8px 24px α.08 + 1px 边</code>；深：<code>0 0 0 1px #2e2c36</code></p>
+      </td>
+      <td>
+        <p>浮层边界；深色不用投影</p>
+      </td>
+      <td>
+        <p>t-depth-steps</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--shadow-active</code></p>
+      </td>
+      <td>
+        <p>浅：<code>0 1px 2px α.06</code>；深：<code>inset 0 1px 0 α.06</code></p>
+      </td>
+      <td>
+        <p>按下态</p>
+      </td>
+      <td>
+        <p>t-depth-steps</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--float-blur</code></p>
+      </td>
+      <td>
+        <p>0px</p>
+      </td>
+      <td>
+        <p>不用背后模糊（会让 WebGL 舞台每帧多做一次模糊）</p>
+      </td>
+      <td>
+        <p>t-depth-steps</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--motion-quick</code></p>
+      </td>
+      <td>
+        <p>140ms cubic-bezier(0.22, 1, 0.36, 1)</p>
+      </td>
+      <td>
+        <p>开关、选中、悬停</p>
+      </td>
+      <td>
+        <p>t-motion-moon</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--motion-float</code></p>
+      </td>
+      <td>
+        <p>200ms 同曲线</p>
+      </td>
+      <td>
+        <p>提示进出（淡入 + 上移 8px）</p>
+      </td>
+      <td>
+        <p>t-motion-moon</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>--motion-layout</code></p>
+      </td>
+      <td>
+        <p>320ms 同曲线</p>
+      </td>
+      <td>
+        <p>面板收起 / 展开（transform）</p>
+      </td>
+      <td>
+        <p>t-motion-moon</p>
+      </td>
+    </tr>
+  </table>
+  <p id="5cAXFnAP">不做动画的东西：参数读数、帧率、锁定标识出现、分组展开收起、键盘触发的操作。镜头档位切换的 350–450ms 缓动在引擎里。<code>prefers-reduced-motion</code> 下提示只淡入，面板收起瞬时。</p>
+  <h2 id="OzVBnPl6">4. 版式</h2>
+  <p id="deaS7d3n"><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-fold" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-width" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-narrow" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" board="l-sheet">版式总表</ref></p>
+  <p id="ccIoqlwW">第 3 步的选择：收起方式 (a)（<code>l-fold-a</code>）、调参台宽 360（<code>l-width-360</code>，Sin 中途清空过一次后重选）、窄屏底部抽屉（<code>l-narrow-sheet</code>）。</p>
+  <table id="34gINE9O">
+    <tr>
+      <th>
+        <p>页面类型</p>
+      </th>
+      <th>
+        <p>舞台</p>
+      </th>
+      <th>
+        <p>调参台</p>
+      </th>
+      <th>
+        <p>浮层与角标</p>
+      </th>
+      <th>
+        <p>窄 / 宽变化</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>桌面（宽 ≥ 768）</p>
+      </td>
+      <td>
+        <p>画布永远铺满整个视口（1440 × 900 时就是 1440 × 900），展开与收起都不改尺寸</p>
+      </td>
+      <td>
+        <p>右侧浮层，宽 360、满高；头部 48（「久遠真」+ 弱文字「Live2D」）；内容在面板内部滚动；收起时 <code>translateX(100%)</code>，320ms</p>
+      </td>
+      <td>
+        <p>收起按钮钉在右上 <code>right 8, top 10</code>（1440 宽时 x1404），28 × 28，展开与收起同坐标，收起后带浮层底色；角标左上 <code>x20 y16</code>；提示在舞台可见区底部居中，距底 24</p>
+      </td>
+      <td>
+        <p>宽度变化只改舞台可见区，面板宽固定 360</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>窄屏（宽 &lt; 768）</p>
+      </td>
+      <td>
+        <p>画布铺满整屏</p>
+      </td>
+      <td>
+        <p>Base UI Drawer 非模态底部抽屉，三档 112 / 50% / 90%；顶角 10，把手 36 × 4；没有面板头和收起按钮；触控行高 44、控件 40、锁 40</p>
+      </td>
+      <td>
+        <p>角标同桌面；提示贴在抽屉上方 16</p>
+      </td>
+      <td>
+        <p>收起档只露镜头一行；半开时舞台可见一半、抽屉里看到 6 条滑块；超过半屏后构图不再缩，抽屉直接盖住</p>
+      </td>
+    </tr>
+  </table>
+  <p id="Xxba4IqV"><b>构图与引擎接口：</b>(a) 方案要求引擎实现 <code>setViewportInset({ right, bottom })</code>（<code>TechStack.md</code> 里目前标为可选，需由 Main 改为必需）。UI 的调用：</p>
+  <ul id="_29KqQf_">
+    <li id="iNLJ5naz">桌面面板展开：<code>{ right: 360, bottom: 0 }</code>；收起：<code>{ right: 0, bottom: 0 }</code>。引擎把半身构图（呆毛到腰占可见高度 90%）水平居中到可见区，中心 x 从 540 缓动到 720，用 400ms 与镜头同一条曲线。</li>
+    <li id="sEiqthP0">窄屏抽屉：<code>{ right: 0, bottom: min(抽屉高度, 视口高 × 50%) }</code>，在抽屉吸附到某一档后调用一次，不在拖动过程中逐帧调用。</li>
+    <li id="pzsLhUSq">代价已知并接受：面板展开时被盖住的 360 × 900 区域也在渲染（2 倍屏约 1.30M 像素）。</li>
+  </ul>
+  <h2 id="G_-qbo-X">5. 组件规则</h2>
+  <p id="vz1bn5eT"><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="r-specs" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="r-open" /> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="r-cap" /></p>
+  <p id="cnBWvjrr">第 4 步两组微选项的结果：<b>首次打开 5 组全部展开</b>（<code>r-open-all</code>，Sin 中途清空过一次后重选）；<b>舞台角标带输入模式</b>（<code>r-cap-mode</code>）。两项都不是推荐项，画板的规则板和整页流程已按这两项改好。</p>
+  <h3 id="ni_HzzZY">5.1 按钮与镜头档位（<code>r-buttons</code>）</h3>
+  <ul id="8bBkUDoa">
+    <li id="fMKLVndI">四种按钮：镜头档位（Base UI ToggleGroup 单选，两档半身 / 全身，选中是月光底）、图标按钮（重置镜头、收起面板）、文字按钮（重置参数）、提示里的主次按钮（主「重试」实色在右，次「关闭」细边）。</li>
+    <li id="m52sZ1Ic">月光色只给「当前选中」，普通动作按钮一律中性色；每个图标按钮都有 <code>aria-label</code> 和 Base UI Tooltip。</li>
+    <li id="3uRDQxbF">重置镜头紧贴档位右侧，只把缩放归 1.00、平移归零，不换档；重置参数只清全部滑块锁并把物理强度归 1.00。</li>
+    <li id="p78zoU-c">点击区不小于 28 × 28，窄屏 40 × 40。</li>
+    <li id="fn8xkC35">不要：图标按钮没有名字；普通按钮用月光色；镜头做成下拉。</li>
+  </ul>
+  <h3 id="b4oZ6xmJ">5.2 参数滑块行（<code>r-slider</code>）</h3>
+  <ul id="aLJ5mf3F">
+    <li id="oOJXQFhN">一行四列：名称 72、轨道自适应、读数 44 右对齐、锁槽 24；行高 32（窄屏 44）。名称只写中文，Cubism 原名放在悬停提示里。</li>
+    <li id="-Uk-GjtC">没锁定：拇指和读数是引擎的镜子，<code>live-readouts.ts</code> 每秒最多 30 次直写 <code>input.value</code>、<code>--fill</code> 和读数文本，显示值没变就不碰 DOM，用户正在拖的那条不回写。</li>
+    <li id="cO1oz2fG">拖动或键盘改值：调用 <code>engine.setParam</code>，该参数锁定，锁槽亮出月光色锁（是否锁定从 <code>state.lockedParams</code> 回读）；点锁调用 <code>unlockParam</code>。</li>
+    <li id="7gahIsPg">双击滑块：调用 <code>setParam(id, 默认值)</code>，回到星标位置并保持锁定。</li>
+    <li id="yNOWr98L">读数格式：转头、抬头、歪头、转身、前倾、侧身 1 位小数带正负号；<code>[-1, 1]</code> 参数 2 位小数带正负号；<code>[0, 1]</code> 参数与物理强度 2 位小数不带符号。读数瞬时切换，不做滚动动画。</li>
+    <li id="h2L4Sk-b">键盘：← → 步进（角度类 0.1，其余 0.01），Shift + ← → 大步进（角度类 5，其余 0.1，原生 range 不支持，需补 keydown）；焦点环画在拇指上。</li>
+    <li id="B5befAXc">物理强度不参与引擎合成：读 <code>state.physicsScale</code>、写 <code>setPhysicsScale</code>，没有锁，锁槽照留保持读数列对齐。</li>
+    <li id="-Z2_UmaQ">拇指：悬停描 4px alpha-4 圈，拖动 6px alpha-5 圈；模型未就绪时整列禁用，读数保持最后的值。</li>
+    <li id="6CGuVBrW">不要：读数不定宽（位数一变锁就被推走）；数字滚动动画；没锁定也在每行摆开锁图标。</li>
+  </ul>
+  <h3 id="kqvYXYo5">5.3 开关与输入模式（<code>r-switches</code>）</h3>
+  <ul id="zSOrR8b3">
+    <li id="WdxK9K3x">顺序：眼镜、鼠标跟随、自动演示、摄像头面捕。眼镜默认关、鼠标跟随默认开。Base UI Switch，28 × 16，开 = 月光底 + 深色圆点，140ms。</li>
+    <li id="fpfvmAsy">三个模式开关的状态全部由 <code>state.inputMode</code> 派生；打开鼠标跟随 / 自动演示调用 <code>setInputMode</code>，摄像头面捕调用 <code>toggleCameraTracking(true/false)</code>；三个都关 = <code>manual</code>，关掉当前开着的那个调用 <code>setInputMode(&apos;manual&apos;)</code>。界面不自己维护互斥。</li>
+    <li id="qblc8HNv">面捕启动中（<code>cameraTracking.phase === &apos;initializing&apos;</code>）：开关开着但半透明、不能再点，标签后跟弱文字「启动中…」，不新增一行。</li>
+    <li id="Hd6EzJ37">面捕报错：引擎把开关和模式退回之前的状态，舞台弹出降级提示（5.6）。</li>
+    <li id="WjhB7tF-">自动演示中眼镜开关跟着时间轴变；手动切眼镜会退出演示（引擎处理）。</li>
+    <li id="q6QZ6PS0">不要：两个模式同时开着；失败后开关停在开；换成单选或分段（表达不了「全关」）。</li>
+  </ul>
+  <h3 id="aae5ASVs">5.4 表情预设格（<code>r-expression</code>）</h3>
+  <ul id="y2MRJQ91">
+    <li id="oCijX9O8">5 格一行等宽（间距 4），顺序：平静求真、好奇、认真专注、微愣、困倦疲惫；文楷 14；高 28（窄屏 40）；360 面板里每格余量 6px。Base UI ToggleGroup 单选。</li>
+    <li id="H1_RZflZ">选中是月光底；默认平静求真；点表情调用 <code>setExpression</code>，不动眼镜。自动演示中高亮跟着时间轴走，点表情会退出演示。</li>
+    <li id="qRcjKwQH">面捕中整组禁用、去掉高亮，「表情」标题行右侧写弱文字「面捕时表情跟着你的脸走」，不新增一行，下面的滑块不挪；关掉面捕后恢复之前的表情。</li>
+    <li id="0ymRJuys">不要：折成两行；加表情符号或彩色；面捕时还能点。</li>
+  </ul>
+  <h3 id="W_E55rRY">5.5 折叠分组（<code>r-groups</code>）</h3>
+  <ul id="-nch1MrC">
+    <li id="WodTjz41">五组：头部 3、眼部 6、眉部与口型 4、身体与呼吸 4、物理 1。分组头是一行（箭头 14 在左、组名、右侧 mono 计数），没有卡片和边框。Base UI Collapsible，整行可点，<code>aria-expanded</code> 同步。</li>
+    <li id="EqC0K0bF">首次打开 5 组全部展开（Sin 的选择），18 条一次铺开；900 高放不下的部分在面板内部滚动，舞台不动。</li>
+    <li id="y_5hDllR">展开收起不做动画。收起的组里有锁定参数时，组头在计数前显示月光色锁和锁定条数。</li>
+    <li id="a-c-OojW">不要：每组套卡片；展开时做高度动画；收起后看不出里面锁了参数。</li>
+  </ul>
+  <h3 id="tKDT70WW">5.6 浮层提示（<code>r-toast</code>）</h3>
+  <ul id="w_VSysFT">
+    <li id="Rn8IppKv">面捕降级提示（<code>cameraTracking.phase === &apos;degraded&apos;</code>）：Base UI Toast，宽 320、圆角 10；标题「面捕没有打开」，正文一句原因（文楷 14/22），按钮「关闭」（调用 <code>dismissCameraTrackingError</code>）和「重试」（调用 <code>toggleCameraTracking(true)</code>）。不自动消失。INSECURE_CONTEXT 只给「关闭」。</li>
+    <li id="_6FcC3HG">未检测到人脸（<code>phase === &apos;active&apos; &amp;&amp; !faceDetected</code>）：高 28 的状态条，琥珀色圆点 + 「未检测到人脸」，无按钮，人脸回来自动消失。「连续 1 秒」的判断在引擎里（引擎同样要用这 1 秒恢复自动眨眼），界面看到 <code>faceDetected</code> 变化就立即显示或隐藏，不再自己加延迟。</li>
+    <li id="xhNBftJt">面捕启动中：状态条「正在打开摄像头…」，成功后消失，失败换成降级提示。</li>
+    <li id="MNo1WXfj">位置：舞台可见区底部居中，距底 24；窄屏贴在抽屉上方 16。同一时刻最多一条，新的替换旧的；进出 200ms（淡入 + 上移 8px）。</li>
+    <li id="-rLsDfL_">不要：红色通栏；叠好几条；降级提示几秒后自己消失。</li>
+  </ul>
+  <table id="lKBjY14h">
+    <tr>
+      <th>
+        <p>错误码</p>
+      </th>
+      <th>
+        <p>正文（{之前的模式} = 鼠标跟随 / 自动演示 / 手动）</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>NO_CAMERA</code></p>
+      </td>
+      <td>
+        <p>没找到摄像头，已切回{之前的模式}。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>PERMISSION_DENIED</code></p>
+      </td>
+      <td>
+        <p>摄像头权限被拒绝了，已切回{之前的模式}。在地址栏允许摄像头后可以重试。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>DEVICE_BUSY</code></p>
+      </td>
+      <td>
+        <p>摄像头被别的应用占着，已切回{之前的模式}。关掉那个应用再重试。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>INSECURE_CONTEXT</code></p>
+      </td>
+      <td>
+        <p>这个页面不是 https 或 localhost，浏览器不让开摄像头。</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>MODEL_LOAD_FAILED</code></p>
+      </td>
+      <td>
+        <p>面捕模型 15 秒内没加载完，已切回{之前的模式}。</p>
+      </td>
+    </tr>
+  </table>
+  <h3 id="fzBI0R9B">5.7 舞台角标（<code>r-caption</code>）</h3>
+  <ul id="DyT2e4h6">
+    <li id="FAIbw6ik">内容：<code>镜头 · 倍率 · 帧率 fps · 输入模式</code>，例如「半身 · 1.00× · 60 fps · 鼠标跟随」。输入模式取值：鼠标跟随、自动演示、手动、面捕启动中、面捕中（绿色 + 圆点，摄像头在用时必须看得见）。</li>
+    <li id="S9FiutlJ">倍率取 <code>stats.cameraZoom</code> 两位小数加 ×（5ch 右对齐），帧率取 <code>stats.fps</code> 滚动平均整数（2ch 右对齐），每 500ms 写一次 DOM；镜头档位与输入模式从 <code>getState()</code> 来。</li>
+    <li id="fQN71bQC">Geist Mono 12/16 弱文字色，左上 <code>x20 y16</code>，<code>pointer-events: none</code>，不挡拖拽和滚轮。模型加载中只显示「半身 · 1.00×」；不支持 WebGL2 时整行隐藏。</li>
+    <li id="nmIt737M">不要：放右上角（那是收起按钮）；加底色做成 HUD 卡片或写大写英文；帧率每帧刷新。</li>
+  </ul>
+  <h2 id="SJ_Ny574">6. 页面状态与流程</h2>
+  <p id="ufM-r4Up"><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" board="d-normal">桌面整页流程</ref> <ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" board="n-peek">窄屏整页流程</ref></p>
+  <mermaid id="4x0-IktB">flowchart LR
+  loading[模型加载中] --&gt;|加载完成| normal[正常 · 鼠标跟随]
+  loading --&gt;|WebGL2 不可用| nowebgl[不支持 WebGL2]
+  loading --&gt;|加载失败| failed[加载失败]
+  failed --&gt;|点重试| loading
+  normal --&gt;|点收起| collapsed[收起 · 纯观赏]
+  collapsed --&gt;|点展开| normal
+  normal --&gt;|打开摄像头面捕| init[面捕初始化中]
+  init --&gt;|摄像头和模型就绪| running[面捕运行中]
+  init --&gt;|5 种错误之一| degraded[面捕降级提示]
+  degraded --&gt;|关闭提示| normal
+  running --&gt;|连续 1 秒没有人脸| noface[未检测到人脸]
+  noface --&gt;|人脸回来| running</mermaid>
+  <table id="icvxJvA1">
+    <tr>
+      <th>
+        <p>状态</p>
+      </th>
+      <th>
+        <p>引擎信号</p>
+      </th>
+      <th>
+        <p>舞台</p>
+      </th>
+      <th>
+        <p>调参台</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>模型加载中</p>
+      </td>
+      <td>
+        <p><code>load.status === &apos;loading&apos;</code></p>
+      </td>
+      <td>
+        <p>不显示角色；可见区中央一条 160 宽细线循环滑动 + 弱文字「正在加载模型」（reduced-motion 下静止）</p>
+      </td>
+      <td>
+        <p>整体禁用（内容 40% 不透明、不可点）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>正常</p>
+      </td>
+      <td>
+        <p><code>ready</code>、<code>pointer</code></p>
+      </td>
+      <td>
+        <p>角色半身；角标「… · 鼠标跟随」</p>
+      </td>
+      <td>
+        <p>可用，5 组全展开</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>收起 · 纯观赏</p>
+      </td>
+      <td>
+        <p>同上</p>
+      </td>
+      <td>
+        <p>可见区变整屏，角色缓动到中间</p>
+      </td>
+      <td>
+        <p>滑出；只剩右上浮动展开按钮</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>加载失败</p>
+      </td>
+      <td>
+        <p><code>load.status === &apos;error&apos;</code></p>
+      </td>
+      <td>
+        <p>中央说明卡：标题「模型没加载出来」、固定正文「引擎报了下面这个错，修好文件后点重试。」、红色等宽显示引擎 <code>message</code> 原文；<code>retryable</code> 时有「重试」（调用 <code>retryLoad</code>）</p>
+      </td>
+      <td>
+        <p>禁用</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>不支持 WebGL2</p>
+      </td>
+      <td>
+        <p><code>unsupported_webgl2</code></p>
+      </td>
+      <td>
+        <p>中央说明卡：「这个浏览器打不开 WebGL2」+「久遠真要用 WebGL2 渲染。换新版 Chrome、Edge 或 Safari 再打开。」无按钮；角标隐藏</p>
+      </td>
+      <td>
+        <p>禁用</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>面捕初始化中</p>
+      </td>
+      <td>
+        <p><code>cameraTracking.phase === &apos;initializing&apos;</code></p>
+      </td>
+      <td>
+        <p>状态条「正在打开摄像头…」；角标模式段「面捕启动中」</p>
+      </td>
+      <td>
+        <p>面捕开关「启动中…」；表情组禁用</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>面捕运行中</p>
+      </td>
+      <td>
+        <p><code>active</code>、<code>faceDetected</code></p>
+      </td>
+      <td>
+        <p>角标模式段绿色「● 面捕中」</p>
+      </td>
+      <td>
+        <p>鼠标跟随关、面捕开；表情组禁用</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>未检测到人脸</p>
+      </td>
+      <td>
+        <p><code>active</code>、<code>!faceDetected</code></p>
+      </td>
+      <td>
+        <p>状态条「● 未检测到人脸」（琥珀）</p>
+      </td>
+      <td>
+        <p>同运行中</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>面捕降级提示</p>
+      </td>
+      <td>
+        <p><code>phase === &apos;degraded&apos;</code></p>
+      </td>
+      <td>
+        <p>降级提示（5.6 文案表）</p>
+      </td>
+      <td>
+        <p>面捕开关已回关，之前的模式恢复</p>
+      </td>
+    </tr>
+  </table>
+  <p id="yw7qWQ7G">实测：正常、面捕初始化、运行中、无人脸、降级五个状态下，所有滑块、开关、表情格和收起按钮的屏幕坐标完全一致（AC-19）。</p>
+  <h2 id="U7FF04In">7. 所有选择记录</h2>
+  <table id="YV9zkggM">
+    <tr>
+      <th>
+        <p>轮次</p>
+      </th>
+      <th>
+        <p>问题</p>
+      </th>
+      <th>
+        <p>Sin 的选择</p>
+      </th>
+      <th>
+        <p>是否推荐项</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>方向</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="direction" /></p>
+      </td>
+      <td>
+        <p>夜路仪表 <code>dir-moonlight</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tokens</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-color" /></p>
+      </td>
+      <td>
+        <p>石墨 ×0.4 <code>t-color-graphite</code>（先点夜紫后改）</p>
+      </td>
+      <td>
+        <p>否</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tokens</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-type" /></p>
+      </td>
+      <td>
+        <p>13 号 <code>t-type-13</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tokens</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-density" /></p>
+      </td>
+      <td>
+        <p>标准 32 <code>t-density-standard</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tokens</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-depth" /></p>
+      </td>
+      <td>
+        <p>台阶 + 细边 <code>t-depth-steps</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tokens</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="t-motion" /></p>
+      </td>
+      <td>
+        <p>快出慢收 <code>t-motion-moon</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>版式</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-fold" /></p>
+      </td>
+      <td>
+        <p>(a) 浮层 + setViewportInset <code>l-fold-a</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>版式</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-width" /></p>
+      </td>
+      <td>
+        <p>360 <code>l-width-360</code>（清空一次后重选）</p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>版式</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="l-narrow" /></p>
+      </td>
+      <td>
+        <p>底部抽屉 <code>l-narrow-sheet</code></p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>组件规则</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="r-open" /></p>
+      </td>
+      <td>
+        <p>全部展开 <code>r-open-all</code>（清空一次后重选）</p>
+      </td>
+      <td>
+        <p>否</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>组件规则</p>
+      </td>
+      <td>
+        <p><ref artboard="kuonshinlive2d-design-system" to="wOBbwXE3L6oxhVK1WMB3R" group="r-cap" /></p>
+      </td>
+      <td>
+        <p>带输入模式 <code>r-cap-mode</code></p>
+      </td>
+      <td>
+        <p>否</p>
+      </td>
+    </tr>
+  </table>
+  <p id="6QzZK_x8">每轮都只有选择与提交，没有文字评论。</p>
+  <h2 id="r1BxMaop">8. 落地</h2>
+  <ul id="d6OQKgo7">
+    <li id="PLJV4fUt"><b>Token 源：</b><code>src/ui/styles/tokens.css</code>（内容 = 画板 <code>pages/tokens.css</code>），Tailwind 4 <code>@theme inline</code> 映射；窄屏触控尺寸用 <code>@media (max-width: 767px)</code> 覆盖 <code>--size-row</code> 44、<code>--size-control</code> 40、<code>--size-lock</code> 40。</li>
+    <li id="S9mAhCwA"><b>DESIGN.md：</b>实现开始时在仓库根目录新建，按「五条方向线 → token 表（指向 <code>src/ui/styles/tokens.css</code>）→ 字体 / 间距 / 圆角规则与两种版式 → 七个组件的用法与禁止 → 不要这样 → 发布前清单」写规则，不写历史。发布前清单：无裸色值 / 裸尺寸 / 裸时长；深浅两套都看过、文字 4.5 : 1；读数与角标数字段定宽；状态切换后控件坐标不变；动画只动 transform 与 opacity。</li>
+    <li id="sNKtNlqX"><b>Tokens 页与组件画廊：</b>不做（项目没有 Storybook，V1 不加）。</li>
+    <li id="9JlFldLA"><b>守卫测试：</b>一条 Vitest：扫描 <code>src/ui/</code> 下除 <code>styles/tokens.css</code> 以外的 <code>.ts/.tsx/.css</code>，出现 <code>#rgb</code>、<code>#rrggbb</code>、<code>rgb(</code>、<code>rgba(</code> 字面量即失败。</li>
+    <li id="DN47DYUW"><b>替换计划：</b>空（新产品）。</li>
+    <li id="xbpbumIC"><b>验收对照：</b>每个实现好的状态截图后，在画板上开一个 verify 组，和 <code>d-*</code>（桌面）、<code>n-*</code>（窄屏）对应的板逐张对比；角色舞台以真实 WebGL 渲染为准，画板上的角色只是母版抠图预览。</li>
+    <li id="VyvJtG5E"><b>交给 Main 的接口事项（需 Main 在 TechStack 里确认）：</b>① <code>setViewportInset</code> 从可选改为必需（<code>ViewportInset</code> 类型里已有 <code>bottom</code>）；画面出第一帧之前的调用直接生效、不做缓动，之后每次调用用 400ms 镜头曲线缓动。界面在 <code>attach</code> 之后、模型就绪之前先调用一次 <code>{ right: 360 }</code>，打开时角色不会横向滑动。② WebGL2 上下文用 <code>alpha: true</code>（贴图本来就是预乘 alpha），每帧清成透明，舞台底色和月光由界面画。③ <code>faceDetected</code> 由引擎做「连续 1 秒」防抖。④ 加载失败的 <code>message</code> 原样展示，界面不解析它。⑤ 角标依赖 <code>stats.cameraZoom</code> 与 <code>stats.fps</code>（已在 TechStack）。</li>
+  </ul>
+  <h2 id="7SuFxsWO">9. 留给实现者，以及我替你做的判断</h2>
+  <ul id="KwsG1l30">
+    <li id="So1wkyUc"><b>我的判断：</b>桌面 / 窄屏断点取 768px（画板只定了 1440 与 390 两端）。</li>
+    <li id="DypW2b0V"><b>我的判断：</b>角标里输入模式放在最后一段（Sin 选的画板把它放在帧率前面），这样模式字数变化不会推动帧率，符合 AC-19。</li>
+    <li id="VOwL-SL-"><b>我的判断：</b>窄屏抽屉超过半屏后不再缩构图，<code>bottom</code> 封顶为视口高的 50%。</li>
+    <li id="PTX4UZHL"><b>我的判断：</b>V1 固定深色。PRD 没有主题要求，「近黑夜色里一点月光」只在深色成立；浅色 token 留着备用，V1 不验收、不跟随系统、不做切换。</li>
+    <li id="Sp2uaSMW"><b>我的判断：</b>加载失败卡片的正文用固定通用句，引擎 <code>message</code> 原样附在下面。接口只给 <code>message</code> 和 <code>retryable</code>，没有错误类别，界面不去猜是贴图还是 rig 文件。</li>
+    <li id="xh7IOSG8"><b>我的判断：</b>舞台右上的月光用 CSS 径向渐变画在画布容器上，色值是 token <code>--stage-moonlight</code>。它是环境光，不是插画；Sin 若想换成素材图，提供后直接替换这一层。</li>
+    <li id="Xhe3ZKWg"><b>我的判断：</b>加载中用一条循环细线表示「正在进行」，PRD 没有进度字段，所以不显示百分比。</li>
+    <li id="AUthGlBN"><b>留给实现者：</b>组件拆分与文件结构、Tailwind 类名组织、Base UI 各组件的样式接线、<code>live-readouts.ts</code> 内部实现（只要遵守 5.2 的规则）、Tooltip 延迟时长。</li>
+    <li id="-ZtTuHuq"><b>待补素材：</b>正式的月光四角星图形（向 Sin 要图）；画板上的角色是母版抠图预览，不进产品。</li>
+  </ul>
+  <h2 id="0tbbRHao">10. 产物索引</h2>
+  <table id="i18gfB6v">
+    <tr>
+      <th>
+        <p>类型</p>
+      </th>
+      <th>
+        <p>ID / 路径</p>
+      </th>
+      <th>
+        <p>在那里决定了什么</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>调研文档</p>
+      </td>
+      <td>
+        <p><code>.workflow/phase2-taste-research.md</code></p>
+      </td>
+      <td>
+        <p>技术栈「月下工坊」、3 个审美锚点</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>artboard</p>
+      </td>
+      <td>
+        <p><code>kuonshinlive2d-design-system</code>（<code>.artideck/artifacts/artboard/kuonshinlive2d-design-system/</code>）</p>
+      </td>
+      <td>
+        <p>第 1 页方向、第 2 页 Tokens、第 3 页版式、第 4 页组件规则、第 5 / 6 页整页流程；第 7 节的全部选择</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>token 源（画板）</p>
+      </td>
+      <td>
+        <p><code>.artideck/artifacts/artboard/kuonshinlive2d-design-system/pages/tokens.css</code></p>
+      </td>
+      <td>
+        <p>第 3 节表格的全部值</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>document</p>
+      </td>
+      <td>
+        <p><code>kuonshinlive2d-design</code>（本文）</p>
+      </td>
+      <td>
+        <p>书面定稿</p>
+      </td>
+    </tr>
+  </table>
+  <h2 id="aVLMepo8">11. 批准</h2>
+  <p id="NVjTaF36">批准这份定稿，或写下要改的地方：<ask id="approve-written-design" placeholder="批准 / 需要改的地方" /></p>
+</doc>
+

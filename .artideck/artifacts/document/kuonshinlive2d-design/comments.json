@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "uHkcxEA-e5",
+      "anchor": {
+        "blockId": "NVjTaF36",
+        "quote": "",
+        "ask": "approve-written-design",
+        "choice": null,
+        "answer": "批准。Sin 经 Orca 协调者转达：书面定稿与 5 项 Builder Check 裁决全部通过，授权进入阶段 3。"
+      },
+      "status": "open",
+      "statusAt": "2026-12-09T16:22:57.855Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "sgOvV1dbSy",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered approve-written-design",
+          "at": "2026-12-09T16:22:57.855Z"
+        }
+      ]
+    },
+    {
+      "id": "uBI3L5uiDd",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "approve-written-design"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-09T16:22:58.020Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "qPYAwVCZD_",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Submitted the answers",
+          "at": "2026-12-09T16:22:58.020Z"
+        }
+      ]
+    },
+    {
+      "id": "Ie40b4uqSf",
+      "anchor": {
+        "blockId": "NVjTaF36",
+        "quote": "",
+        "ask": "approve-written-design",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-09T16:22:58.181Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "DbzOsnHrHD",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "已落盘：docs/ryugi/specs/2026-12-09-kuonshinlive2d-design.md（批准指针）与仓库根目录 DESIGN.md（阶段 3 实现规则）。",
+          "at": "2026-12-09T16:22:58.181Z"
+        }
+      ]
+    }
+  ]
+}

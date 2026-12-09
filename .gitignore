@@ -3,6 +3,8 @@ dist/
 .vite/
 .DS_Store
 *.log
+__pycache__/
+*.pyc
 
 # sin-workflow / sweep / benchmark 临时大体积证据与压测产物（绝不入库）
 .workflow/sweep/

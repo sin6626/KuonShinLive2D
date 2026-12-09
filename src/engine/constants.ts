@@ -127,6 +127,36 @@ export const DEFORMER_TYPES = [
 
 export const VIRTUAL_ROOT_IDS: ReadonlySet<string> = new Set(['root', 'head_root']);
 
+export type VirtualNodeId = 'root' | 'head_root';
+
+export interface VirtualNodeSpec {
+	readonly id: VirtualNodeId;
+	readonly parentId: string | null;
+	readonly pivotPartId: string | null;
+	readonly cylinderAxisPartId: string;
+	readonly rotateParam: ModelParamId | null;
+	readonly rotateDegPerUnit: number;
+}
+
+export const VIRTUAL_NODES: Readonly<Record<VirtualNodeId, VirtualNodeSpec>> = {
+	root: {
+		id: 'root',
+		parentId: null,
+		pivotPartId: null,
+		cylinderAxisPartId: 'torso',
+		rotateParam: null,
+		rotateDegPerUnit: 0,
+	},
+	head_root: {
+		id: 'head_root',
+		parentId: 'torso',
+		pivotPartId: 'face_base',
+		cylinderAxisPartId: 'face_base',
+		rotateParam: 'ParamAngleZ',
+		rotateDegPerUnit: 1,
+	},
+};
+
 export const RIG_MIN_PARTS = 20;
 export const RIG_MAX_PARTS = 26;
 export const EXPRESSION_MIN_TRANSITION_MS = 250;

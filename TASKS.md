@@ -39,7 +39,7 @@
     4. `pnpm build` 通过：`dist/assets/parts/` 含全部 25 张 PNG，`dist/assets/rig/shin.rig.json`、`dist/mediapipe/models/face_landmarker.task`、`dist/mediapipe/wasm/` 均存在，`dist/` 中不含 `master`、`inpaint` 或 `master-registration.json`。
     5. 检索 `package.json`、`pnpm-lock.yaml` 与 `dist/` 确认零 Live2D Cubism SDK 依赖。
 
-- [ ] **T02** `[Main]` 纯函数 2.5D 网格形变求值器与 Physics3 弹簧阻尼求解器
+- [x] **T02** `[Main]` 纯函数 2.5D 网格形变求值器与 Physics3 弹簧阻尼求解器
   - **目标**：在不改动 `assets/rig/shin.rig.json` 的前提下，实现脱离 WebGL 上下文即可完整单测的两大数学核心：虚拟节点与 7 种过程式网格形变基元，以及 7 链惯性驱动二阶弹簧阻尼求解器。
   - **涉及文件**：
     - `src/engine/constants.ts`（补充虚拟节点常量表，不改冻结公开类型）

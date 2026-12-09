@@ -276,7 +276,7 @@
 
 - 内容：`镜头 · 倍率 · 帧率 fps · 输入模式`，例如「半身 · 1.00× · 60 fps · 鼠标跟随」。
 - 输入模式取值：鼠标跟随、自动演示、手动、面捕启动中、面捕中；「面捕中」整段 `--color-positive` 并带圆点（摄像头在用时必须看得见）。输入模式放在**最后一段**，字数变化不推动前面的数字。
-- 倍率取 `stats.cameraZoom`，两位小数加 ×，5ch 右对齐；帧率取 `stats.fps` 滚动平均整数，2ch 右对齐，每 500ms 写一次 DOM；镜头档位与输入模式来自 `getState()`。倍率与帧率和读数一样直写 DOM，不进 React。
+- 倍率取 `stats.cameraZoom`，两位小数加 ×，5ch 右对齐（跟 30Hz 读数循环直写）；帧率取 `stats.fps` 滚动平均整数，3ch 右对齐（Advisor (a) 勘误：本机 100Hz+ 屏幕实测三位数帧率，原 2ch 会溢出触发 AC-19 推挤），每 500ms 写一次 DOM；镜头档位与输入模式来自 `getState()`。倍率与帧率和读数一样直写 DOM，不进 React。
 - `--type-caption`、`--color-text-tertiary`，左上 `left 20px, top 16px`，`pointer-events: none`。模型加载中只显示「半身 · 1.00×」；不支持 WebGL2 时整行隐藏。
 - **从不：** 放右上角（那是收起按钮）；加底色做成 HUD 卡片；帧率每帧刷新。
 

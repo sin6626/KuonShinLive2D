@@ -112,7 +112,7 @@
     2. `params-mixer.test.ts` 实证：四类公式与四模式矩阵全覆；单侧眼锁暂停双侧眨眼；相同 `seed` 眨眼序列一致；`showcase` 快照保存、5 类退出与 6 类不中断全符合 PRD §4.1；`resetParams()` 不改表情、眼镜、镜头与 `inputMode`。
     3. `camera-tracking.test.ts` 实证：全部 5 错误码、`15` 秒超时、中途关闭竞态（晚到流立即 `track.stop()`）、`NO_CAMERA` 时 `createFaceSource` 调用 `0` 次、`initializing` 期间自动眨眼保持开启、Promise 永不 reject；回放 `arkit52-sample.json` 断言 `ParamAngleX`、`ParamEyeLOpen`、`ParamMouthOpenY` 符合镜像真值表与映射容差（AC-18a）；模拟静态与动态流下按墙钟满 `1000ms` 置 `faceDetected = false`、恢复眨眼、关闭后 `readyState === 'ended'` 且推理停止（AC-18b）。
 
-- [ ] **T04b** `[Main]` 引擎公开入口整合、受控调试句柄与真机浏览器冒烟
+- [x] **T04b** `[Main]` 引擎公开入口整合、受控调试句柄与真机浏览器冒烟
   - **目标**：在 `src/engine/index.ts` 组装全部子模块并完整实现 `TechStack.md §5.1` 冻结契约，挂载受控调试句柄，并在 `ego-browser` 中完成引擎全链路与真实本地 MediaPipe 初始化冒烟验证。
   - **涉及文件**：
     - `src/engine/index.ts`

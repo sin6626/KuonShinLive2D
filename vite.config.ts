@@ -140,6 +140,98 @@ function kuonShinStaticAssetsPlugin(): Plugin {
 	};
 }
 
+const MEDIAPIPE_BUNDLE_RE = /@mediapipe\/tasks-vision\/vision_bundle\.mjs(?:\?.*)?$/;
+const MEDIAPIPE_TELEMETRY_URL = 'https://odml.pa.googleapis.com/v1/log';
+
+function stripMediaPipeTelemetryClass(code: string): string {
+	const urlIdx = code.indexOf(MEDIAPIPE_TELEMETRY_URL);
+	if (urlIdx < 0) {
+		throw new Error(
+			'MediaPipe telemetry URL not found in vision_bundle.mjs; refusing to emit unverified bundle',
+		);
+	}
+	const classStart = code.lastIndexOf('=class{constructor(', urlIdx);
+	if (classStart < 0) {
+		throw new Error(
+			'MediaPipe telemetry class start not found; refusing to emit unpatched vision_bundle.mjs',
+		);
+	}
+	const openBraceIdx = classStart + '=class'.length;
+	let depth = 0;
+	let quote: string | null = null;
+	let classEnd = -1;
+
+	for (let i = openBraceIdx; i < code.length; i += 1) {
+		const ch = code[i]!;
+		if (quote !== null) {
+			if (ch === '\\') {
+				i += 1;
+			} else if (ch === quote) {
+				quote = null;
+			}
+			continue;
+		}
+		if (ch === '"' || ch === "'" || ch === '`') {
+			quote = ch;
+			continue;
+		}
+		if (ch === '{') {
+			depth += 1;
+		} else if (ch === '}') {
+			depth -= 1;
+			if (depth === 0) {
+				classEnd = i + 1;
+				break;
+			}
+		}
+	}
+
+	if (classEnd <= urlIdx) {
+		throw new Error(
+			'MediaPipe telemetry class end not balanced; refusing to emit unpatched vision_bundle.mjs',
+		);
+	}
+	const targetSlice = code.slice(classStart, classEnd);
+	if (!targetSlice.includes('close(){') || !targetSlice.includes('flush(')) {
+		throw new Error(
+			'MediaPipe telemetry class shape mismatch; refusing to emit unpatched vision_bundle.mjs',
+		);
+	}
+	const patched =
+		code.slice(0, classStart) +
+		'=class{constructor(){this.i=[];this.error=true}close(){this.i=[]}flush(t){this.i=[];t?.()}}' +
+		code.slice(classEnd);
+
+	if (patched.includes('odml.pa.googleapis.com')) {
+		throw new Error(
+			'MediaPipe telemetry URL still present after transform; refusing to emit vision_bundle.mjs',
+		);
+	}
+	return patched;
+}
+
+function disableMediaPipeTelemetryPlugin(): Plugin {
+	return {
+		name: 'kuon-shin-disable-mediapipe-telemetry',
+		enforce: 'pre',
+		transform(code, id) {
+			const normalizedId = id.replaceAll('\\', '/');
+			if (!MEDIAPIPE_BUNDLE_RE.test(normalizedId)) {
+				return null;
+			}
+			return { code: stripMediaPipeTelemetryClass(code), map: null };
+		},
+	};
+}
+
 export default defineConfig({
-	plugins: [react(), tailwindcss(), kuonShinStaticAssetsPlugin()],
+	optimizeDeps: {
+		exclude: ['@mediapipe/tasks-vision'],
+	},
+	plugins: [
+		react(),
+		tailwindcss(),
+		kuonShinStaticAssetsPlugin(),
+		disableMediaPipeTelemetryPlugin(),
+	],
 });

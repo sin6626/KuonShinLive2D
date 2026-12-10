@@ -816,4 +816,135 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 			expect(localDx, `${item.label} near ear opaque tab overlap`).toBeGreaterThan(1.0);
 		}
 	});
+
+	it('keeps deduplicated hair_back tucked strictly inside hair_side_L/R + hair_bangs envelope at Rest and Yaw +/-30', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+		const yawPos = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: 30 });
+		const yawNeg = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: -30 });
+
+		// AC-06 异号纵深保持成立
+		const backShiftPos =
+			meanX(yawPos.byId.get('hair_back')!.positions) -
+			meanX(restFrame.byId.get('hair_back')!.positions);
+		const bangsShiftPos =
+			meanX(yawPos.byId.get('hair_bangs')!.positions) -
+			meanX(restFrame.byId.get('hair_bangs')!.positions);
+		expect(backShiftPos).toBeLessThan(0);
+		expect(Math.sign(backShiftPos)).toBe(-Math.sign(bangsShiftPos));
+
+		// Rest 与 Yaw +/-30 下：hair_back 顶部低于 hair_bangs 发顶（无双头皮、无呆毛残根），
+		// 左右外轮廓严格收束在 hair_side_L / hair_side_R 外轮廓以内（杜绝双套卷发梢与外圈细丝重影）
+		for (const [label, frame] of [
+			['Rest', restFrame],
+			['Yaw+30', yawPos],
+			['Yaw-30', yawNeg],
+		] as const) {
+			const backBox = getBBox(frame.byId.get('hair_back')!.positions);
+			const bangsBox = getBBox(frame.byId.get('hair_bangs')!.positions);
+			const sideLBox = getBBox(frame.byId.get('hair_side_L')!.positions);
+			const sideRBox = getBBox(frame.byId.get('hair_side_R')!.positions);
+
+			expect(backBox.minY, `${label} hair_back crown below bangs`).toBeGreaterThan(bangsBox.minY + 6.0);
+			expect(backBox.minX, `${label} hair_back left inside side_L outer`).toBeGreaterThan(
+				sideLBox.minX + 25.0,
+			);
+			expect(backBox.maxX, `${label} hair_back right inside side_R outer`).toBeLessThan(
+				sideRBox.maxX - 25.0,
+			);
+		}
+	});
+
+	it('maintains >=8px solid purple temple overlap between hair_bangs and hair_side_L/R under t=3.30s strong bangs sway and mirror', () => {
+		const sampleMeshUv = (
+			frame: ReturnType<typeof evaluateRigMeshes>,
+			partId: string,
+			u: number,
+			v: number,
+		): readonly [number, number] => {
+			const evaluated = frame.byId.get(partId)!;
+			const cols = evaluated.part.meshGrid.cols;
+			const rows = evaluated.part.meshGrid.rows;
+			const fu = Math.max(0, Math.min(1, u)) * cols;
+			const fv = Math.max(0, Math.min(1, v)) * rows;
+			const c0 = Math.min(cols - 1, Math.floor(fu));
+			const r0 = Math.min(rows - 1, Math.floor(fv));
+			const tu = fu - c0;
+			const tv = fv - r0;
+			const stride = cols + 1;
+			const p = evaluated.positions;
+			const at = (c: number, r: number): readonly [number, number] => [
+				p[(r * stride + c) * 2] ?? 0,
+				p[(r * stride + c) * 2 + 1] ?? 0,
+			];
+			const p00 = at(c0, r0);
+			const p10 = at(c0 + 1, r0);
+			const p01 = at(c0, r0 + 1);
+			const p11 = at(c0 + 1, r0 + 1);
+			return [
+				p00[0] * (1 - tu) * (1 - tv) +
+					p10[0] * tu * (1 - tv) +
+					p01[0] * (1 - tu) * tv +
+					p11[0] * tu * tv,
+				p00[1] * (1 - tu) * (1 - tv) +
+					p10[1] * tu * (1 - tv) +
+					p01[1] * (1 - tu) * tv +
+					p11[1] * tu * tv,
+			];
+		};
+
+		const bangsBounds = templates.byId.get('hair_bangs')!.part.bounds;
+		const sideLBounds = templates.byId.get('hair_side_L')!.part.bounds;
+		const sideRBounds = templates.byId.get('hair_side_R')!.part.bounds;
+
+		// 实测 alpha>=180 实心紫发边界锚点（y=220, 240, 260, 265 额角段）
+		const templeChecks: ReadonlyArray<{
+			readonly ly: number;
+			readonly bangsSolidL: number;
+			readonly bangsSolidR: number;
+			readonly sideLSolidInner: number;
+			readonly sideRSolidInner: number;
+		}> = [
+			{ ly: 220, bangsSolidL: 460.1, bangsSolidR: 630.1, sideLSolidInner: 500.0, sideRSolidInner: 591.6 },
+			{ ly: 240, bangsSolidL: 460.5, bangsSolidR: 629.3, sideLSolidInner: 497.9, sideRSolidInner: 594.2 },
+			{ ly: 260, bangsSolidL: 461.7, bangsSolidR: 628.2, sideLSolidInner: 491.0, sideRSolidInner: 601.5 },
+			{ ly: 265, bangsSolidL: 462.8, bangsSolidR: 627.4, sideLSolidInner: 487.6, sideRSolidInner: 604.0 },
+		];
+
+		// 工况 1: 复现 Sin 录屏 t=3.30s（Yaw -15°, Pitch +8°, 刘海强左摆 -14°）-> 右额角 (月牙发夹正下方) 零秃缝
+		const leftSwayFrame = evaluateRigMeshes(
+			templates,
+			{ ...createDefaultParams(), ParamAngleX: -15, ParamAngleY: 8 },
+			{ hair_bangs: -14 },
+		);
+		// 工况 2: 左右镜像（Yaw +15°, Pitch +8°, 刘海强右摆 +14°）-> 左额角零秃缝
+		const rightSwayFrame = evaluateRigMeshes(
+			templates,
+			{ ...createDefaultParams(), ParamAngleX: 15, ParamAngleY: 8 },
+			{ hair_bangs: 14 },
+		);
+
+		for (const row of templeChecks) {
+			const vBangs = (row.ly - bangsBounds.y) / bangsBounds.height;
+			const vSideR = (row.ly - sideRBounds.y) / sideRBounds.height;
+			const vSideL = (row.ly - sideLBounds.y) / sideLBounds.height;
+
+			const uBangsR = (row.bangsSolidR - bangsBounds.x) / bangsBounds.width;
+			const uSideRInner = (row.sideRSolidInner - sideRBounds.x) / sideRBounds.width;
+			const rightBangsEdge = sampleMeshUv(leftSwayFrame, 'hair_bangs', uBangsR, vBangs);
+			const rightSideInner = sampleMeshUv(leftSwayFrame, 'hair_side_R', uSideRInner, vSideR);
+			expect(
+				rightBangsEdge[0] - rightSideInner[0],
+				`t=3.30s left sway right-temple overlap at y=${row.ly}`,
+			).toBeGreaterThanOrEqual(8.0);
+
+			const uBangsL = (row.bangsSolidL - bangsBounds.x) / bangsBounds.width;
+			const uSideLInner = (row.sideLSolidInner - sideLBounds.x) / sideLBounds.width;
+			const leftBangsEdge = sampleMeshUv(rightSwayFrame, 'hair_bangs', uBangsL, vBangs);
+			const leftSideInner = sampleMeshUv(rightSwayFrame, 'hair_side_L', uSideLInner, vSideL);
+			expect(
+				leftSideInner[0] - leftBangsEdge[0],
+				`mirror right sway left-temple overlap at y=${row.ly}`,
+			).toBeGreaterThanOrEqual(8.0);
+		}
+	});
 });

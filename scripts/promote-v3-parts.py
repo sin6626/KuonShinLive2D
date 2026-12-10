@@ -175,15 +175,64 @@ def _smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def trim_hair_bangs_side_wings(
+def _sample_rgba_on_logical_grid(
+    img: Image.Image,
+    src_box: list[float],
+    xx: np.ndarray,
+    yy: np.ndarray,
+) -> np.ndarray:
+    """Bilinearly sample an RGBA image onto a target (xx, yy) logical-coordinate grid."""
+    src = np.asarray(img.convert("RGBA"), dtype=np.float32)
+    sh, sw = src.shape[:2]
+    sx0, sy0, sx1, sy1 = [float(v) for v in src_box]
+    u = (xx - sx0) / max(sx1 - sx0, 1e-6) * float(sw) - 0.5
+    v = (yy - sy0) / max(sy1 - sy0, 1e-6) * float(sh) - 0.5
+    in_bounds = (u >= 0.0) & (u <= float(sw - 1)) & (v >= 0.0) & (v <= float(sh - 1))
+    u_c = np.clip(u, 0.0, float(sw - 1))
+    v_c = np.clip(v, 0.0, float(sh - 1))
+    x0 = np.floor(u_c).astype(np.int32)
+    y0 = np.floor(v_c).astype(np.int32)
+    x1 = np.minimum(x0 + 1, sw - 1)
+    y1 = np.minimum(y0 + 1, sh - 1)
+    fx = (u_c - x0)[:, :, None]
+    fy = (v_c - y0)[:, :, None]
+
+    # Premultiplied bilinear interpolation so transparent fringes stay clean
+    p_src = src.copy()
+    p_src[:, :, :3] *= p_src[:, :, 3:4] / 255.0
+    c00 = p_src[y0, x0]
+    c10 = p_src[y0, x1]
+    c01 = p_src[y1, x0]
+    c11 = p_src[y1, x1]
+    interp = (
+        c00 * (1.0 - fx) * (1.0 - fy)
+        + c10 * fx * (1.0 - fy)
+        + c01 * (1.0 - fx) * fy
+        + c11 * fx * fy
+    )
+    out = np.zeros_like(interp)
+    a = interp[:, :, 3:4]
+    valid = in_bounds[:, :, None] & (a > 0.5)
+    out[:, :, :3] = np.where(valid, np.clip(interp[:, :, :3] * (255.0 / np.maximum(a, 1.0)), 0.0, 255.0), 0.0)
+    out[:, :, 3:4] = np.where(in_bounds[:, :, None], np.clip(a, 0.0, 255.0), 0.0)
+    return out
+
+
+def refine_hair_back_inner_volume(
     img: Image.Image,
     logical_box: list[float],
+    bangs_nat_img: Image.Image,
+    bangs_nat_box: list[float],
 ) -> tuple[Image.Image, list[float]]:
-    """Feather-trim redundant temple side wings & long cheek tails on hair_bangs.
+    """Slim hair_back into a pure inner-layer shadow volume with zero side-hair duplication.
 
-    Removes the double-layer shelf where hair_bangs overlapped hair_side_L/R,
-    preserves full forehead/crown coverage and every middle bangs tip untouched,
-    and tight-crops so v=1 aligns with the true brow/eye bangs tips for full sway.
+    1) Removes the grey severed ahoge stump at top center (y~118..131) and insets the crown
+       silhouette ~12.5 logical px inside hair_bangs so extreme yaw/pitch never reveals a double scalp.
+    2) Strips the outer 98.2%-duplicated side wings, floating outer strands, and outer cream curled tips
+       that belong exclusively to hair_side_L / hair_side_R, while retaining 20-26 logical px of solid
+       dark-purple backing behind the inner cheek-facing edges of hair_side_L/R plus all inner nape strands.
+    3) Smoothly fills the jagged center-bottom V-cutout behind neck/torso and slightly darkens the back
+       volume for crisp depth separation, then tight-crops to save VRAM.
     """
     arr = np.asarray(img.convert("RGBA"), dtype=np.float32).copy()
     h, w = arr.shape[:2]
@@ -193,23 +242,189 @@ def trim_hair_bangs_side_wings(
     ys = ly0 + (np.arange(h, dtype=np.float32) + 0.5) / float(h) * (ly1 - ly0)
     xx, yy = np.meshgrid(xs, ys)
 
-    t_top = _smoothstep(140.0, 245.0, yy)
-    t_low = _smoothstep(245.0, 305.0, yy)
+    # 1) Measure smoothed top crown arc of native hair_bangs and inset hair_back crown ~12.5px inside it
+    bn = np.asarray(bangs_nat_img.convert("RGBA"), dtype=np.float32)
+    bh, bw = bn.shape[:2]
+    bx0, by0, bx1, by1 = [float(v) for v in bangs_nat_box]
+    bangs_xs = bx0 + (np.arange(bw, dtype=np.float32) + 0.5) / float(bw) * (bx1 - bx0)
+    bangs_top_y = np.full(bw, 220.0, dtype=np.float32)
+    for col in range(bw):
+        ys_nz = np.where(bn[:, col, 3] >= 128.0)[0]
+        if len(ys_nz) > 0:
+            bangs_top_y[col] = by0 + (float(ys_nz[0]) + 0.5) / float(bh) * (by1 - by0)
+    # Smooth bangs top arc across x
+    k_rad = 18
+    kx = np.arange(-k_rad, k_rad + 1, dtype=np.float32)
+    kern = np.exp(-0.5 * (kx / 6.0) ** 2)
+    kern /= kern.sum()
+    bangs_top_smooth = np.convolve(np.pad(bangs_top_y, k_rad, mode="edge"), kern, mode="valid")
+    top_y_at_x = np.interp(xs, bangs_xs, bangs_top_smooth, left=220.0, right=220.0)
+    # Hard floor at y=135.0 completely shaves off the severed grey ahoge stump (y=118..131)
+    y_crown_zero = np.maximum(134.5, top_y_at_x + 11.5)[None, :]
+    y_crown_keep = y_crown_zero + 5.0
+    m_top = _smoothstep(y_crown_zero, y_crown_keep, yy)
 
-    # Crown smoothly blends over hair_side_L/R top seam; temples taper cleanly inward
-    x_left_keep = 460.0 + 16.0 * t_top + 6.0 * t_low
-    x_left_zero = x_left_keep - (22.0 - 7.0 * t_top)
+    # 2) Smooth left/right inner-volume boundaries:
+    #    Keep 20-26px solid backing behind hair_side_L/R's cheek-facing inner edges while stripping
+    #    100% of the outer stray strands and outer cream curled tips (x < 452 and x > 642).
+    y_knots = np.array([135.0, 155.0, 175.0, 200.0, 240.0, 290.0, 345.0, 385.0, 410.0], dtype=np.float32)
+    x_left_knots = np.array([498.0, 480.0, 469.0, 462.0, 458.0, 460.0, 464.0, 474.0, 482.0], dtype=np.float32)
+    x_right_knots = np.array([588.0, 606.0, 617.0, 624.0, 634.0, 634.0, 630.0, 620.0, 612.0], dtype=np.float32)
+    x_keep_l = np.interp(ys, y_knots, x_left_knots)[:, None]
+    x_keep_r = np.interp(ys, y_knots, x_right_knots)[:, None]
+    feather_side = 7.5
+    m_left = _smoothstep(x_keep_l - feather_side, x_keep_l, xx)
+    m_right = 1.0 - _smoothstep(x_keep_r, x_keep_r + feather_side, xx)
+
+    # 3) Smoothly fill the jagged bottom-center V-cutout behind neck/torso (x~516..578, y~350..388)
+    sample_mask = (xx >= 518.0) & (xx <= 576.0) & (yy >= 312.0) & (yy <= 346.0) & (arr[:, :, 3] >= 220.0)
+    if np.any(sample_mask):
+        deep_purple_rgb = np.median(arr[sample_mask, :3], axis=0)
+    else:
+        deep_purple_rgb = np.array([66.0, 39.0, 82.0], dtype=np.float32)
+
+    center_u = (xx - 547.0) / 36.0
+    v_fill_bot_y = 385.0 - 8.0 * np.clip(center_u * center_u, 0.0, 1.5)
+    m_v_fill_x = _smoothstep(514.0, 524.0, xx) * (1.0 - _smoothstep(570.0, 580.0, xx))
+    m_v_fill_y = _smoothstep(344.0, 356.0, yy) * (1.0 - _smoothstep(v_fill_bot_y - 6.0, v_fill_bot_y, yy))
+    fill_alpha = 255.0 * m_v_fill_x * m_v_fill_y
+    # Composite existing inner strands OVER the smooth deep-purple nape fill
+    src_a = arr[:, :, 3:4] / 255.0
+    dst_a = fill_alpha[:, :, None] / 255.0
+    comp_a = src_a + dst_a * (1.0 - src_a)
+    comp_rgb = np.where(
+        comp_a > 1e-5,
+        (arr[:, :, :3] * src_a + deep_purple_rgb[None, None, :] * dst_a * (1.0 - src_a))
+        / np.maximum(comp_a, 1e-5),
+        0.0,
+    )
+    arr[:, :, :3] = comp_rgb
+    arr[:, :, 3] = comp_a[:, :, 0] * 255.0
+
+    # Trim any stray low-hanging pixels past y=402 (inner nape strands naturally finish around y=394..400)
+    m_bot = 1.0 - _smoothstep(396.0, 403.0, yy)
+
+    mask = m_top * m_left * m_right * m_bot
+    arr[:, :, 3] = np.clip(arr[:, :, 3] * mask, 0.0, 255.0)
+
+    # Gently darken the inner back-hair volume (~10% backlit shadow depth) so inner nape tips sit behind side hair
+    shade = 0.90 - 0.05 * _smoothstep(340.0, 395.0, yy)
+    arr[:, :, :3] = np.clip(arr[:, :, :3] * shade[:, :, None], 0.0, 255.0)
+
+    nz = np.where(arr[:, :, 3] > 2.0)
+    cy0 = max(0, int(nz[0].min()) - 6)
+    cy1 = min(h, int(nz[0].max()) + 7)
+    cx0 = max(0, int(nz[1].min()) - 6)
+    cx1 = min(w, int(nz[1].max()) + 7)
+
+    new_box = [
+        lx0 + cx0 / float(w) * (lx1 - lx0),
+        ly0 + cy0 / float(h) * (ly1 - ly0),
+        lx0 + cx1 / float(w) * (lx1 - lx0),
+        ly0 + cy1 / float(h) * (ly1 - ly0),
+    ]
+    cropped = np.clip(np.round(arr[cy0:cy1, cx0:cx1]), 0, 255).astype(np.uint8)
+    cropped = dilate_rgb_edges(cropped, iterations=2)
+    return Image.fromarray(cropped, mode="RGBA"), new_box
+
+
+def extend_hair_side_temple_lining(
+    side_img: Image.Image,
+    side_box: list[float],
+    bangs_nat_img: Image.Image,
+    bangs_nat_box: list[float],
+    side: str,
+) -> tuple[Image.Image, list[float]]:
+    """Add authentic purple hair temple backing to hair_side_L / hair_side_R behind hair_bangs.
+
+    Samples genuine hair_bangs texture strictly inside the solid upper-temple zone (y=152..274),
+    stopping well outside the visible forehead V-gaps, brows, and upper eyelashes so rest appearance
+    is 100% unchanged while eliminating the bald bright-forehead gap under strong bangs sway (t=3.30s).
+    """
+    orig = np.asarray(side_img.convert("RGBA"), dtype=np.float32)
+    h, w = orig.shape[:2]
+    lx0, ly0, lx1, ly1 = [float(v) for v in side_box]
+    xs = lx0 + (np.arange(w, dtype=np.float32) + 0.5) / float(w) * (lx1 - lx0)
+    ys = ly0 + (np.arange(h, dtype=np.float32) + 0.5) / float(h) * (ly1 - ly0)
+    xx, yy = np.meshgrid(xs, ys)
+
+    bg_sampled = _sample_rgba_on_logical_grid(bangs_nat_img, bangs_nat_box, xx, yy)
+    # Only allow lining where native hair_bangs is solidly opaque (guarantees zero leak into forehead gaps)
+    nat_solid = _smoothstep(190.0, 235.0, bg_sampled[:, :, 3])
+
+    # Vertical envelope: fade cleanly below top canvas edge; bottom merges diagonally into original side hair
+    # before reaching y=270.5 (upper eyelashes) so zero horizontal hazy edge ever appears above outer eye corners.
+    m_y = _smoothstep(154.0, 166.0, yy) * (1.0 - _smoothstep(271.5, 276.0, yy))
+
+    y_knots = np.array([150.0, 180.0, 215.0, 240.0, 252.0, 260.0, 265.0, 270.5, 275.0], dtype=np.float32)
+    if side == "L":
+        # Follow natural strand diagonal smoothly back into original hair_side_L edge (482.1 at y=270)
+        x_in_knots = np.array([494.0, 502.0, 502.0, 499.5, 496.5, 492.5, 489.5, 481.5, 478.0], dtype=np.float32)
+        x_inner = np.interp(ys, y_knots, x_in_knots)[:, None]
+        m_x_inner = 1.0 - _smoothstep(x_inner - 2.2, x_inner, xx)
+        # Keep lining strictly inside/behind original side_L crown outer boundary (never protruding left)
+        m_x_outer = _smoothstep(442.0, 456.0, xx)
+    else:
+        # Follow natural strand diagonal smoothly back into original hair_side_R edge (614.8 at y=270)
+        x_in_knots = np.array([596.0, 589.5, 589.5, 592.5, 595.5, 599.5, 602.5, 614.5, 618.0], dtype=np.float32)
+        x_inner = np.interp(ys, y_knots, x_in_knots)[:, None]
+        m_x_inner = _smoothstep(x_inner, x_inner + 2.2, xx)
+        m_x_outer = 1.0 - _smoothstep(634.0, 648.0, xx)
+
+    lining_a = np.clip(bg_sampled[:, :, 3] * nat_solid * m_y * m_x_inner * m_x_outer, 0.0, 255.0)
+    # Slightly shaded (~7%) inner-layer hair tone so it sits naturally beneath the moving bangs layer
+    lining_rgb = np.clip(bg_sampled[:, :, :3] * 0.93, 0.0, 255.0)
+
+    # Composite original hair_side OVER the temple lining so 100% of original strands stay untouched
+    src_a = orig[:, :, 3:4] / 255.0
+    dst_a = lining_a[:, :, None] / 255.0
+    out_a = src_a + dst_a * (1.0 - src_a)
+    out_rgb = np.where(
+        out_a > 1e-5,
+        (orig[:, :, :3] * src_a + lining_rgb * dst_a * (1.0 - src_a)) / np.maximum(out_a, 1e-5),
+        0.0,
+    )
+    merged = np.concatenate([out_rgb, out_a * 255.0], axis=2)
+    u8 = np.clip(np.round(merged), 0, 255).astype(np.uint8)
+    u8 = dilate_rgb_edges(u8, iterations=2)
+    return Image.fromarray(u8, mode="RGBA"), list(side_box)
+
+
+def trim_hair_bangs_side_wings(
+    img: Image.Image,
+    logical_box: list[float],
+) -> tuple[Image.Image, list[float]]:
+    """Crisp strand-aligned trim of redundant temple side wings & cheek tails on hair_bangs.
+
+    Removes the overhanging outer temple wings and long cheek tails while keeping >=22px solid
+    overlap with the lined hair_side_L/R upper temples and tightening the side edge transition
+    from a blurry 22px feather to a crisp 6px blend so swaying bangs never drag a hazy fringe.
+    """
+    arr = np.asarray(img.convert("RGBA"), dtype=np.float32).copy()
+    h, w = arr.shape[:2]
+    lx0, ly0, lx1, ly1 = [float(v) for v in logical_box]
+
+    xs = lx0 + (np.arange(w, dtype=np.float32) + 0.5) / float(w) * (lx1 - lx0)
+    ys = ly0 + (np.arange(h, dtype=np.float32) + 0.5) / float(h) * (ly1 - ly0)
+    xx, yy = np.meshgrid(xs, ys)
+
+    t_top = _smoothstep(145.0, 245.0, yy)
+    t_low = _smoothstep(245.0, 298.0, yy)
+
+    # Keep ample upper-temple solid width (left~463, right~628 at y=260..265) with crisp 6px edge
+    x_left_keep = 459.0 + 3.5 * t_top + 6.5 * t_low
+    x_left_zero = x_left_keep - 6.0
     m_left = _smoothstep(x_left_zero, x_left_keep, xx)
 
-    x_right_keep = 630.0 - 16.0 * t_top - 6.0 * t_low
-    x_right_zero = x_right_keep + (22.0 - 7.0 * t_top)
+    x_right_keep = 631.0 - 3.5 * t_top - 6.5 * t_low
+    x_right_zero = x_right_keep + 6.0
     m_right = 1.0 - _smoothstep(x_right_keep, x_right_zero, xx)
 
-    # Keep all center brow/eye bangs tips down to y=306; fade outer cheek tails cleanly into hair_side_L/R
-    dist_mid = np.maximum(0.0, np.maximum(492.0 - xx, xx - 598.0))
+    # Keep all center brow/eye bangs tips down to y=306; fade outer cheek tails cleanly and symmetrically
+    dist_mid = np.maximum(0.0, np.maximum(500.0 - xx, xx - 590.0))
     t_outer = _smoothstep(0.0, 24.0, dist_mid)
-    y_bot_keep = 306.0 - 34.0 * t_outer
-    y_bot_zero = y_bot_keep + 14.0
+    y_bot_keep = 306.0 - 36.0 * t_outer
+    y_bot_zero = y_bot_keep + 10.0
     m_bot = 1.0 - _smoothstep(y_bot_keep, y_bot_zero, yy)
 
     mask = m_left * m_right * m_bot
@@ -581,10 +796,10 @@ def build_part_spec(
         ]
         extra["stencilRef"] = 5
     elif part_id == "hair_back":
-        pivot = {"x": 546.0, "y": round(y0 + h * 0.28, 3)}
-        depth = -0.18
+        pivot = {"x": 546.0, "y": round(y0 + h * 0.24, 3)}
+        depth = -0.145
         deformers = [
-            {"type": "yawPitchParallax", "depth": -0.18, "cylinderSquash": 0.08, "source": "head"},
+            {"type": "yawPitchParallax", "depth": -0.145, "cylinderSquash": 0.08, "source": "head"},
             {"type": "physicsBend", "chainId": "hair_back", "uvAxis": "v", "maxShiftPx": 16.0},
         ]
     elif part_id == "face_base":
@@ -1050,7 +1265,9 @@ def main() -> None:
     raw_bytes = 0
     mip_bytes = 0
 
-    side_r_box = index["hair_side_R"]["logical_box"]
+    bangs_nat_box = list(index["hair_bangs"]["logical_box"])
+    bangs_nat_im = Image.open(SRC_DIR / index["hair_bangs"]["file"]).convert("RGBA")
+    side_r_box = list(index["hair_side_R"]["logical_box"])
     for z_idx, part_id in enumerate(PART_ORDER):
         entry = index[part_id]
         src_path = SRC_DIR / entry["file"]
@@ -1059,7 +1276,26 @@ def main() -> None:
         logical_box = list(entry["logical_box"])
         orig_logical_box = list(logical_box)
 
-        if part_id == "hair_bangs":
+        if part_id == "hair_back":
+            with Image.open(src_path) as im:
+                refined, logical_box = refine_hair_back_inner_volume(
+                    im, logical_box, bangs_nat_im, bangs_nat_box
+                )
+                out_im = resize_premultiplied(refined, scale) if scale is not None else refined
+                out_im.save(dst_path, format="PNG", optimize=True)
+                tw, th = out_im.size
+        elif part_id in ("hair_side_L", "hair_side_R"):
+            with Image.open(src_path) as im:
+                side = "L" if part_id == "hair_side_L" else "R"
+                lined, logical_box = extend_hair_side_temple_lining(
+                    im, logical_box, bangs_nat_im, bangs_nat_box, side
+                )
+                out_im = resize_premultiplied(lined, scale) if scale is not None else lined
+                out_im.save(dst_path, format="PNG", optimize=True)
+                tw, th = out_im.size
+                if part_id == "hair_side_R":
+                    side_r_box = list(logical_box)
+        elif part_id == "hair_bangs":
             with Image.open(src_path) as im:
                 trimmed, logical_box = trim_hair_bangs_side_wings(im, logical_box)
                 out_im = resize_premultiplied(trimmed, scale) if scale is not None else trimmed

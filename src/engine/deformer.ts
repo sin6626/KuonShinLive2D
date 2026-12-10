@@ -50,7 +50,7 @@ const EAR_YAW_TILT_DEG = 1.6;
 const EAR_PITCH_OUTER_SHEAR_PX = 1.8;
 const HAIR_CROWN_SHARED_DEPTH_X = 0.18;
 const HAIR_CROWN_SHARED_DEPTH_Y = 0.16;
-const HAIR_BACK_CROWN_DEPTH_X = 0.08;
+const HAIR_BACK_CROWN_DEPTH_X = 0.05;
 const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.24;
 const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.10;
 const HAIR_BACK_UP_CROWN_DEPTH_Y = -0.04;
@@ -950,7 +950,7 @@ function applyDeformerToVertices(
 					depthY = HAIR_CROWN_SHARED_DEPTH_Y + (baseDepthY - HAIR_CROWN_SHARED_DEPTH_Y) * crownBlend;
 				} else if (isBackHair) {
 					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
-					const tX = smoothstep(0.0, 0.48, v);
+					const tX = smoothstep(0.12, 0.56, v);
 					depthX = HAIR_BACK_CROWN_DEPTH_X + (deformer.depth - HAIR_BACK_CROWN_DEPTH_X) * tX;
 					if (sinPitch < 0) {
 						const tDown = smoothstep(0.05, 0.78, v);

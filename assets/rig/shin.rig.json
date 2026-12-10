@@ -29,27 +29,27 @@
       "zIndex": 0,
       "parentId": "head_root",
       "bounds": {
-        "x": 373.476,
-        "y": 118.284,
-        "width": 337.148,
-        "height": 301.613
+        "x": 449.6822,
+        "y": 134.9808,
+        "width": 192.656,
+        "height": 268.8616
       },
-      "textureScale": 2.147425,
+      "textureScale": 2.148908,
       "pivot": {
         "x": 546.0,
-        "y": 202.736
+        "y": 199.508
       },
       "meshGrid": {
         "cols": 16,
         "rows": 14
       },
-      "depth": -0.18,
+      "depth": -0.145,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": -0.18,
+          "depth": -0.145,
           "cylinderSquash": 0.08,
           "source": "head"
         },
@@ -1573,15 +1573,15 @@
       "zIndex": 38,
       "parentId": "head_root",
       "bounds": {
-        "x": 445.8293,
+        "x": 452.6793,
         "y": 122.9931,
-        "width": 195.4387,
-        "height": 197.5793
+        "width": 184.0934,
+        "height": 178.3137
       },
-      "textureScale": 2.614631,
+      "textureScale": 2.618236,
       "pivot": {
         "x": 546.0,
-        "y": 138.799
+        "y": 137.258
       },
       "meshGrid": {
         "cols": 14,

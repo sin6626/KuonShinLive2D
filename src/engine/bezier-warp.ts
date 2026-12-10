@@ -151,19 +151,40 @@ export function evalUpperLashArc1D(
 	smile: number,
 	wingLagPx: number,
 ): number {
-	const closeT = 1 - clamp01(open);
+	const safeOpen = clamp01(open);
+	const closeT = 1 - safeOpen;
 	const outerU = isScreenLeft ? 1 - clamp01(u) : clamp01(u);
-	const archSmile = -smile * 4.6;
+	// 克制上睫微弧：笑眼重点由下睑月牙上抬呈现，绝不拉裂上眼白翻白眼
+	const archSmile = -smile * 1.1 * safeOpen;
+	const cornerSoften = smile * 0.7 * safeOpen;
 	const flattenClose = closeT * 2.2;
 	const baseY = evalBezierPath1D(
 		u,
-		flattenClose * 0.3,
+		flattenClose * 0.3 + cornerSoften,
 		archSmile + flattenClose,
 		archSmile + flattenClose,
-		flattenClose * 0.3,
+		flattenClose * 0.3 + cornerSoften,
 	);
 	const wingFlutter = outerU * outerU * wingLagPx;
 	return baseY + wingFlutter;
+}
+
+export function evalClosedSmileArc1D(
+	u: number,
+	isScreenLeft: boolean,
+	smile: number,
+): number {
+	const s = clamp01(smile);
+	if (s <= 1e-5) return 0;
+	const innerToOuter = isScreenLeft ? 1 - clamp01(u) : clamp01(u);
+	// 1D 三次 Bézier 弯月笑眼：眼头/眼尾柔落、拱顶饱满圆润上拱形成 ^ ^
+	return evalBezierPath1D(
+		innerToOuter,
+		s * 4.4,
+		-s * 11.4,
+		-s * 11.4,
+		s * 5.0,
+	);
 }
 
 export function evalBrowCurve1D(
@@ -191,7 +212,7 @@ export function evalMouthCurve1D(
 	mouthForm: number,
 	openY: number,
 ): number {
-	const cornerLift = -mouthForm * (3.6 + openY * 1.8);
-	const centerDrop = mouthForm * (0.9 + openY * 0.6);
+	const cornerLift = -mouthForm * (2.6 + openY * 1.4);
+	const centerDrop = mouthForm * (0.45 + openY * 0.5);
 	return evalBezierPath1D(u, cornerLift, centerDrop, centerDrop, cornerLift);
 }

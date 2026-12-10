@@ -7,6 +7,7 @@ import {
 	evalBezierPath1D,
 	evalBezierSurface4x4,
 	evalBrowCurve1D,
+	evalClosedSmileArc1D,
 	evalMouthCurve1D,
 	evalUpperLashArc1D,
 } from '../bezier-warp.ts';
@@ -74,6 +75,14 @@ describe('bezier-warp (original Bernstein / bicubic Bezier primitives)', () => {
 		const smileLash = evalUpperLashArc1D(0.5, true, 1, 1, 0);
 		const neutralLash = evalUpperLashArc1D(0.5, true, 1, 0, 0);
 		expect(smileLash).toBeLessThan(neutralLash);
+		expect(Math.abs(smileLash)).toBeLessThanOrEqual(1.5);
+
+		const closedSmileMid = evalClosedSmileArc1D(0.5, true, 1);
+		const closedSmileLeft = evalClosedSmileArc1D(0, true, 1);
+		const closedSmileRight = evalClosedSmileArc1D(1, true, 1);
+		expect(closedSmileMid).toBeLessThan(-6);
+		expect(closedSmileLeft).toBeGreaterThan(2);
+		expect(closedSmileRight).toBeGreaterThan(2);
 
 		const browInner = evalBrowCurve1D(1, true, 0.5, 0.8);
 		const browOuter = evalBrowCurve1D(0, true, 0.5, 0.8);

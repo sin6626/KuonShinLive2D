@@ -343,10 +343,10 @@ def build_part_spec(
         extra["stencilRef"] = 5
     elif part_id == "hair_back":
         pivot = {"x": 546.0, "y": round(y0 + h * 0.28, 3)}
-        depth = -0.34
+        depth = -0.18
         deformers = [
-            {"type": "yawPitchParallax", "depth": -0.34, "cylinderSquash": 0.16, "source": "head"},
-            {"type": "physicsBend", "chainId": "hair_back", "uvAxis": "v", "maxShiftPx": 24.0},
+            {"type": "yawPitchParallax", "depth": -0.18, "cylinderSquash": 0.08, "source": "head"},
+            {"type": "physicsBend", "chainId": "hair_back", "uvAxis": "v", "maxShiftPx": 14.0},
         ]
     elif part_id == "face_base":
         pivot = {"x": 548.0, "y": round(y1 - h * 0.14, 3)}
@@ -363,10 +363,10 @@ def build_part_spec(
         ]
     elif part_id in ("hair_side_L", "hair_side_R"):
         pivot = {"x": round(x1 - w * 0.25, 3) if part_id == "hair_side_L" else round(x0 + w * 0.25, 3), "y": round(y0 + h * 0.08, 3)}
-        depth = 0.30
+        depth = 0.22
         deformers = [
-            {"type": "yawPitchParallax", "depth": 0.30, "cylinderSquash": 0.18, "source": "head"},
-            {"type": "physicsBend", "chainId": part_id, "uvAxis": "v", "maxShiftPx": 24.0},
+            {"type": "yawPitchParallax", "depth": 0.22, "cylinderSquash": 0.12, "source": "head"},
+            {"type": "physicsBend", "chainId": part_id, "uvAxis": "v", "maxShiftPx": 13.0},
         ]
     elif part_id == "hair_bangs":
         pivot = {"x": 546.0, "y": round(y0 + h * 0.06, 3)}
@@ -421,7 +421,6 @@ def build_part_spec(
         extra["overBangsAlpha"] = 0.68
     elif part_id in ("eye_L_sclera", "eye_R_sclera"):
         open_param = "ParamEyeROpen" if part_id == "eye_L_sclera" else "ParamEyeLOpen"
-        smile_param = "ParamEyeRSmile" if part_id == "eye_L_sclera" else "ParamEyeLSmile"
         depth = 0.24
         close_y = round(y0 + h * 0.62, 3)
         extra["eyeCloseCurve"] = [
@@ -434,7 +433,6 @@ def build_part_spec(
         extra["stencilRef"] = 1 if part_id == "eye_L_sclera" else 2
         deformers = [
             {"type": "squashToCurve", "param": open_param, "invert": True, "minThickness": 0.0},
-            {"type": "bendCurve", "param": smile_param, "amplitudePx": -4.2},
             {"type": "yawPitchParallax", "depth": 0.24, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id in ("eye_L_iris", "eye_R_iris"):
@@ -456,16 +454,12 @@ def build_part_spec(
             {"type": "yawPitchParallax", "depth": 0.26, "cylinderSquash": 0.18, "source": "head"},
         ]
     elif part_id in ("eye_L_lashes_lower", "eye_R_lashes_lower"):
-        smile_param = "ParamEyeRSmile" if part_id == "eye_L_lashes_lower" else "ParamEyeLSmile"
         depth = 0.26
         deformers = [
-            {"type": "translate", "param": smile_param, "x": 0.0, "y": -3.2},
-            {"type": "bendCurve", "param": smile_param, "amplitudePx": -3.5},
             {"type": "yawPitchParallax", "depth": 0.26, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id in ("eye_L_lashes_upper", "eye_R_lashes_upper"):
         open_param = "ParamEyeROpen" if part_id == "eye_L_lashes_upper" else "ParamEyeLOpen"
-        smile_param = "ParamEyeRSmile" if part_id == "eye_L_lashes_upper" else "ParamEyeLSmile"
         depth = 0.27
         close_y = round(y0 + h * 0.68, 3)
         extra["eyeCloseCurve"] = [
@@ -478,7 +472,6 @@ def build_part_spec(
         extra["overBangsAlpha"] = 0.26
         deformers = [
             {"type": "squashToCurve", "param": open_param, "invert": True, "minThickness": 0.22},
-            {"type": "bendCurve", "param": smile_param, "amplitudePx": -5.0},
             {"type": "yawPitchParallax", "depth": 0.27, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id in ("eye_L_crease", "eye_R_crease"):
@@ -487,19 +480,16 @@ def build_part_spec(
             {"type": "yawPitchParallax", "depth": 0.26, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id in ("eye_L_closed", "eye_R_closed"):
-        smile_param = "ParamEyeRSmile" if part_id == "eye_L_closed" else "ParamEyeLSmile"
         depth = 0.27
         default_visible = False
         is_diff_part = True
         extra["overBangsAlpha"] = 0.26
         deformers = [
-            {"type": "bendCurve", "param": smile_param, "amplitudePx": -10.5},
             {"type": "yawPitchParallax", "depth": 0.27, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id == "mouth_closed":
         depth = 0.27
         deformers = [
-            {"type": "bendCurve", "param": "ParamMouthForm", "amplitudePx": -3.2},
             {"type": "yawPitchParallax", "depth": 0.27, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id == "mouth_cavity":

@@ -591,11 +591,11 @@ export class ParamsMixer {
 			primaryInput.ParamEyeBallY = this.pointerEyeY * 0.65;
 
 			const t = this.idleElapsedSec;
-			idleOffset.ParamAngleX = Math.sin(t * 0.75) * 1.6;
-			idleOffset.ParamAngleY = Math.sin(t * 0.55 + 0.9) * 1.1;
-			idleOffset.ParamAngleZ = Math.sin(t * 0.45 + 1.8) * 1.2;
-			idleOffset.ParamBodyAngleX = Math.sin(t * 0.5 + 0.4) * 0.8;
-			idleOffset.ParamBodyAngleZ = Math.sin(t * 0.42 + 1.3) * 0.7;
+			idleOffset.ParamAngleX = Math.sin(t * 0.75) * 0.65;
+			idleOffset.ParamAngleY = Math.sin(t * 0.55 + 0.9) * 0.8;
+			idleOffset.ParamAngleZ = Math.sin(t * 0.45 + 1.8) * 1.0;
+			idleOffset.ParamBodyAngleX = Math.sin(t * 0.5 + 0.4) * 0.6;
+			idleOffset.ParamBodyAngleZ = Math.sin(t * 0.42 + 1.3) * 0.6;
 		} else if (this.inputMode === 'showcase') {
 			const frame = this.showcase.step(safeDt);
 			if (frame.expression !== this.expression) {

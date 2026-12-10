@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	createLive2DEngine,
 	LIVE_PARAM_ORDER,
+	normalizePointerToStage,
 	PARAM_METADATA,
 	type EngineUiState,
 } from '../index.ts';
@@ -303,5 +304,28 @@ describe('Live2DEngine public entry (src/engine/index.ts)', () => {
 			Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
 			globalThis.fetch = origFetch;
 		}
+	});
+
+	it('BUG-03: normalizes pointer coordinates around the visible stage center after subtracting viewportInset', () => {
+		// 桌面 1440x900 展开 360px 面板: 可见舞台 x in [0, 1080], 中心 x = 540
+		const [cx, cy] = normalizePointerToStage(540, 450, 1440, 900, { right: 360, bottom: 0 });
+		expect(cx).toBeCloseTo(0, 6);
+		expect(cy).toBeCloseTo(0, 6);
+
+		// 左右对称位 (100 vs 980) 严格对称，贴面板右缘 1080 达 +1
+		const [leftX] = normalizePointerToStage(100, 420, 1440, 900, { right: 360, bottom: 0 });
+		const [rightSymX] = normalizePointerToStage(980, 420, 1440, 900, { right: 360, bottom: 0 });
+		const [edgeRightX] = normalizePointerToStage(1080, 420, 1440, 900, { right: 360, bottom: 0 });
+		expect(leftX).toBeCloseTo(-rightSymX, 6);
+		expect(edgeRightX).toBeCloseTo(1, 6);
+
+		// 收起面板 (inset.right = 0): 整窗中心 720 归零
+		const [fullCx] = normalizePointerToStage(720, 450, 1440, 900, { right: 0, bottom: 0 });
+		expect(fullCx).toBeCloseTo(0, 6);
+
+		// 窄屏 390x844 展开底部抽屉 422px: 可见舞台 y in [0, 422], 中心 y = 211
+		const [mobX, mobY] = normalizePointerToStage(195, 211, 390, 844, { right: 0, bottom: 422 });
+		expect(mobX).toBeCloseTo(0, 6);
+		expect(mobY).toBeCloseTo(0, 6);
 	});
 });

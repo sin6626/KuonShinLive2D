@@ -416,4 +416,164 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 			expect(yOverlap).toBeGreaterThan(10);
 		}
 	});
+
+	it('BUG-01: keeps open/half smile eyes free of upper-sclera tear, fades lower lashes on close, and arches closed smile smoothly', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+
+		// 睁眼拉满笑眼: 上睫毛微弧克制 (不掀出上眼白), 下眼白明显月牙上抬且上缘稳固
+		const openSmileFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamEyeLOpen: 1.0,
+			ParamEyeROpen: 1.0,
+			ParamEyeLSmile: 1.0,
+			ParamEyeRSmile: 1.0,
+		});
+		for (const side of ['L', 'R'] as const) {
+			const restUpper = getBBox(restFrame.byId.get(`eye_${side}_lashes_upper`)!.positions);
+			const smileUpper = getBBox(openSmileFrame.byId.get(`eye_${side}_lashes_upper`)!.positions);
+			expect(Math.abs(smileUpper.minY - restUpper.minY)).toBeLessThanOrEqual(2.0);
+
+			const restSclera = getBBox(restFrame.byId.get(`eye_${side}_sclera`)!.positions);
+			const smileSclera = getBBox(openSmileFrame.byId.get(`eye_${side}_sclera`)!.positions);
+			const upperLift = restSclera.minY - smileSclera.minY;
+			const lowerLift = restSclera.maxY - smileSclera.maxY;
+			expect(upperLift).toBeLessThanOrEqual(1.2);
+			expect(lowerLift).toBeGreaterThan(2.5);
+			expect(lowerLift).toBeGreaterThan(upperLift + 1.5);
+		}
+
+		// 闭眼及 eyeOpen <= 0.12 时下睫毛必须完全透明 (杜绝闭眼残影双线)
+		for (const openVal of [0.0, 0.12]) {
+			const closedFrame = evaluateRigMeshes(templates, {
+				...createDefaultParams(),
+				ParamEyeLOpen: openVal,
+				ParamEyeROpen: openVal,
+				ParamEyeLSmile: 1.0,
+				ParamEyeRSmile: 1.0,
+			});
+			expect(closedFrame.byId.get('eye_L_lashes_lower')!.opacity).toBe(0);
+			expect(closedFrame.byId.get('eye_R_lashes_lower')!.opacity).toBe(0);
+			expect(closedFrame.byId.get('eye_L_lashes_lower')!.visible).toBe(false);
+			expect(closedFrame.byId.get('eye_R_lashes_lower')!.visible).toBe(false);
+		}
+
+		// 闭眼笑眼 Open=0, Smile=1.0: eye_*_closed 中段圆润上拱、两端柔落成弯月 ^ ^
+		const closedSmileFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamEyeLOpen: 0,
+			ParamEyeROpen: 0,
+			ParamEyeLSmile: 1,
+			ParamEyeRSmile: 1,
+		});
+		for (const closedId of ['eye_L_closed', 'eye_R_closed'] as const) {
+			const restClosed = restFrame.byId.get(closedId)!;
+			const smileClosed = closedSmileFrame.byId.get(closedId)!;
+			const cols = smileClosed.part.meshGrid.cols;
+			const midCol = Math.floor(cols / 2);
+			const leftDeltaY = (smileClosed.positions[1] ?? 0) - (restClosed.positions[1] ?? 0);
+			const rightDeltaY =
+				(smileClosed.positions[cols * 2 + 1] ?? 0) - (restClosed.positions[cols * 2 + 1] ?? 0);
+			const midDeltaY =
+				(smileClosed.positions[midCol * 2 + 1] ?? 0) - (restClosed.positions[midCol * 2 + 1] ?? 0);
+			expect(leftDeltaY - midDeltaY).toBeGreaterThan(8.0);
+			expect(rightDeltaY - midDeltaY).toBeGreaterThan(8.0);
+		}
+	});
+
+	it('BUG-02: bounds hair_back lateral shift without wing expansion, applies gravity droop on AngleZ, and aligns chin with neck', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+		const yaw30Frame = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: 30 });
+
+		const restBackBox = getBBox(restFrame.byId.get('hair_back')!.positions);
+		const yawBackBox = getBBox(yaw30Frame.byId.get('hair_back')!.positions);
+		const backShift =
+			meanX(yaw30Frame.byId.get('hair_back')!.positions) -
+			meanX(restFrame.byId.get('hair_back')!.positions);
+		expect(backShift).toBeLessThan(0);
+		expect(Math.abs(backShift)).toBeLessThanOrEqual(18);
+		const restBackW = restBackBox.maxX - restBackBox.minX;
+		const yawBackW = yawBackBox.maxX - yawBackBox.minX;
+		// 每一横行宽度严禁向外膨胀拉伸，整体剪切包盒增量克制 <= 12px（彻底消除三角翼）
+		const backPart = yaw30Frame.byId.get('hair_back')!;
+		const bCols = backPart.part.meshGrid.cols;
+		const bRows = backPart.part.meshGrid.rows;
+		const bStride = bCols + 1;
+		for (let r = 0; r <= bRows; r += 1) {
+			const rowLeft = backPart.positions[r * bStride * 2] ?? 0;
+			const rowRight = backPart.positions[(r * bStride + bCols) * 2] ?? 0;
+			expect(rowRight - rowLeft).toBeLessThanOrEqual(restBackW + 0.1);
+		}
+		expect(yawBackW - restBackW).toBeLessThanOrEqual(12.0);
+
+		// 歪头 -30° 时：高侧 hair_side_R 发尾重力反旋下垂，相对纯刚性旋转显著下垂且发根未断
+		const rollNeg30 = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleZ: -30 });
+		const sideR = rollNeg30.byId.get('hair_side_R')!;
+		const restSideR = restFrame.byId.get('hair_side_R')!;
+		const cols = sideR.part.meshGrid.cols;
+		const rows = sideR.part.meshGrid.rows;
+		const stride = cols + 1;
+		const tipIdx = rows * stride + Math.floor(cols / 2);
+		const rigid = sideR.worldRigid;
+		const rx = restSideR.positions[tipIdx * 2] ?? 0;
+		const ry = restSideR.positions[tipIdx * 2 + 1] ?? 0;
+		const rigidTipY = rx * Math.sin(rigid.angleRad) + ry * Math.cos(rigid.angleRad) + rigid.ty;
+		const actualTipY = sideR.positions[tipIdx * 2 + 1] ?? 0;
+		expect(actualTipY).toBeGreaterThan(rigidTipY + 8);
+
+		// 歪头 -30° 时下巴尖 (0.5, 1.0) 与颈柱顶部中心 (0.5, 0.25) 保持紧贴衔接 (< 6px)，杜绝偏滑
+		const facePart = rollNeg30.byId.get('face_base')!;
+		const neckPart = rollNeg30.byId.get('neck')!;
+		const fCols = facePart.part.meshGrid.cols;
+		const fRows = facePart.part.meshGrid.rows;
+		const chinIdx = (fRows * (fCols + 1) + Math.floor(fCols / 2)) * 2;
+		const nCols = neckPart.part.meshGrid.cols;
+		const nRows = neckPart.part.meshGrid.rows;
+		const neckTopIdx = (Math.round(nRows * 0.25) * (nCols + 1) + Math.floor(nCols / 2)) * 2;
+		const chinX = facePart.positions[chinIdx] ?? 0;
+		const neckTopX = neckPart.positions[neckTopIdx] ?? 0;
+		expect(Math.abs(chinX - neckTopX)).toBeLessThan(6.0);
+	});
+
+	it('BUG-04 & BUG-05: lifts glasses slightly on downward pitch and keeps closed smile mouth wide and gentle', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+
+		// BUG-04: 低头 -30° 眼镜略微高于眼白中心基准以保留上框呼吸间隙
+		const downGlasses = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamAngleY: -30,
+			ParamGlassesVisible: 1,
+		});
+		const restEyeY =
+			(getBBox(restFrame.byId.get('eye_L_sclera')!.positions).minY +
+				getBBox(restFrame.byId.get('eye_L_sclera')!.positions).maxY) *
+			0.5;
+		const restGlassesY =
+			(getBBox(restFrame.byId.get('glasses')!.positions).minY +
+				getBBox(restFrame.byId.get('glasses')!.positions).maxY) *
+			0.5;
+		const downEyeY =
+			(getBBox(downGlasses.byId.get('eye_L_sclera')!.positions).minY +
+				getBBox(downGlasses.byId.get('eye_L_sclera')!.positions).maxY) *
+			0.5;
+		const downGlassesY =
+			(getBBox(downGlasses.byId.get('glasses')!.positions).minY +
+				getBBox(downGlasses.byId.get('glasses')!.positions).maxY) *
+			0.5;
+		expect(downGlassesY - restGlassesY).toBeLessThan(downEyeY - restEyeY - 1.5);
+
+		// BUG-05: 闭嘴极值微笑 (Open=0, Form=+1.0) 横向自然舒展且嘴角上扬克制不缩尖勾
+		const smileMouthFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamMouthOpenY: 0,
+			ParamMouthForm: 1.0,
+		});
+		const restMouth = restFrame.byId.get('mouth_closed')!;
+		const smileMouth = smileMouthFrame.byId.get('mouth_closed')!;
+		const restW = getBBox(restMouth.positions).maxX - getBBox(restMouth.positions).minX;
+		const smileW = getBBox(smileMouth.positions).maxX - getBBox(smileMouth.positions).minX;
+		expect(smileW).toBeGreaterThan(restW * 1.12);
+		const cornerLift = (restMouth.positions[1] ?? 0) - (smileMouth.positions[1] ?? 0);
+		expect(cornerLift).toBeGreaterThan(1.5);
+		expect(cornerLift).toBeLessThanOrEqual(3.2);
+	});
 });

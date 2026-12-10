@@ -103,6 +103,22 @@ function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
 }
 
+export function normalizePointerToStage(
+	clientX: number,
+	clientY: number,
+	viewportWidth: number,
+	viewportHeight: number,
+	inset: ViewportInset,
+): readonly [number, number] {
+	const insetRight = Math.max(0, Number.isFinite(inset.right) ? (inset.right ?? 0) : 0);
+	const insetBottom = Math.max(0, Number.isFinite(inset.bottom) ? (inset.bottom ?? 0) : 0);
+	const visibleW = Math.max(1, viewportWidth - insetRight);
+	const visibleH = Math.max(1, viewportHeight - insetBottom);
+	const normX = clamp((clientX / visibleW) * 2 - 1, -1, 1);
+	const normY = clamp(1 - (clientY / visibleH) * 2, -1, 1);
+	return [normX, normY];
+}
+
 function nowMs(): number {
 	return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
@@ -165,6 +181,7 @@ class Live2DEngineImpl implements Live2DEngine {
 	private pendingInset: ViewportInset = {};
 	private pendingCameraPreset: CameraPreset = 'bust';
 	private pendingPointerTarget: readonly [number, number] | null = null;
+	private lastPointerClient: readonly [number, number] | null = null;
 
 	private preLoadInputMode: InputMode = 'pointer';
 	private preLoadPreCameraMode: Exclude<InputMode, 'camera'> = 'pointer';
@@ -216,21 +233,31 @@ class Live2DEngineImpl implements Live2DEngine {
 		};
 	}
 
-	private readonly onWindowPointerMove = (event: PointerEvent): void => {
+	private updatePointerFromClient(clientX: number, clientY: number): void {
 		if (typeof window === 'undefined') return;
-		const vw = Math.max(1, window.innerWidth);
-		const vh = Math.max(1, window.innerHeight);
-		const normX = clamp((event.clientX / vw) * 2 - 1, -1, 1);
-		const normY = clamp(1 - (event.clientY / vh) * 2, -1, 1);
+		const [normX, normY] = normalizePointerToStage(
+			clientX,
+			clientY,
+			window.innerWidth,
+			window.innerHeight,
+			this.pendingInset,
+		);
 		this.pendingPointerTarget = [normX, normY];
 		this.mixer?.setPointerTarget(normX, normY);
+	}
+
+	private readonly onWindowPointerMove = (event: PointerEvent): void => {
+		this.lastPointerClient = [event.clientX, event.clientY];
+		this.updatePointerFromClient(event.clientX, event.clientY);
 	};
 
 	private readonly onPointerLeaveWindow = (): void => {
+		this.lastPointerClient = null;
 		this.mixer?.notifyPointerLeave(nowMs());
 	};
 
 	private readonly onWindowBlur = (): void => {
+		this.lastPointerClient = null;
 		this.gesture.cancel();
 		this.mixer?.notifyPointerLeave(nowMs());
 	};
@@ -863,6 +890,9 @@ class Live2DEngineImpl implements Live2DEngine {
 		if (this.destroyed) return;
 		this.pendingInset = { ...inset };
 		this.camera?.setViewportInset(inset, nowMs());
+		if (this.lastPointerClient) {
+			this.updatePointerFromClient(this.lastPointerClient[0], this.lastPointerClient[1]);
+		}
 	}
 
 	setDebugIrisMask(enabled: boolean): void {

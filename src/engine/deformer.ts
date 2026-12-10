@@ -5,6 +5,7 @@ import {
 	evalBezierPath1D,
 	evalBezierSurface4x4,
 	evalBrowCurve1D,
+	evalClosedSmileArc1D,
 	evalMouthCurve1D,
 	evalUpperLashArc1D,
 } from './bezier-warp.ts';
@@ -29,16 +30,20 @@ const PHYSICS_ARC_COMP = 0.11;
 const EYE_FADE_LOW = 0.08;
 const EYE_FADE_HIGH = 0.18;
 const EYE_CLOSED_FADE_HIGH = 0.18;
+const LOWER_LASH_FADE_LOW = 0.12;
+const LOWER_LASH_FADE_HIGH = 0.28;
 const GLASSES_MAX_DEPTH_X = 0.38;
 const GLASSES_DEPTH_Y = 0.25;
+const GLASSES_DOWN_PITCH_LIFT_PX = 1.9;
 const NOSE_DEPTH_X = 0.36;
 const NOSE_DEPTH_Y = 0.25;
 const EAR_DEPTH_X = -0.22;
 const EAR_DEPTH_Y = 0.12;
-const HAIR_BACK_CROWN_DEPTH_X = 0.20;
-const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.28;
-const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.16;
+const HAIR_BACK_CROWN_DEPTH_X = 0.08;
+const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.24;
+const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.10;
 const HAIR_BACK_UP_CROWN_DEPTH_Y = -0.04;
+const HEAD_ROLL_PIVOT_DROP_Y = 30;
 
 export interface RigidTransform2D {
 	readonly tx: number;
@@ -425,6 +430,14 @@ function resolveOpacity(part: RigPart, params: Readonly<Record<ModelParamId, num
 		const open = clamp(params.ParamEyeLOpen, 0, 1);
 		return smoothstep(EYE_FADE_LOW, EYE_FADE_HIGH, open);
 	}
+	if (id === 'eye_L_lashes_lower') {
+		const open = clamp(params.ParamEyeROpen, 0, 1);
+		return smoothstep(LOWER_LASH_FADE_LOW, LOWER_LASH_FADE_HIGH, open);
+	}
+	if (id === 'eye_R_lashes_lower') {
+		const open = clamp(params.ParamEyeLOpen, 0, 1);
+		return smoothstep(LOWER_LASH_FADE_LOW, LOWER_LASH_FADE_HIGH, open);
+	}
 	if (id === 'eye_L_iris' || id === 'eye_L_highlights') {
 		const open = clamp(params.ParamEyeROpen, 0, 1);
 		return open <= EYE_FADE_LOW ? 0 : 1;
@@ -527,7 +540,7 @@ function applySpecializedPreParallaxWarp(
 		const segs = segmentMap?.hair_back;
 		if (!segs) return;
 		const maxAngle = templates.maxAngleDegByChain.get('hair_back') ?? 20;
-		const grid = createHairBackWaveSurface4x4(segs, 10, maxAngle);
+		const grid = createHairBackWaveSurface4x4(segs, 4.5, maxAngle);
 		for (let i = 0; i < positions.length; i += 2) {
 			const [ox, oy] = evalBezierSurface4x4(uvs[i] ?? 0.5, uvs[i + 1] ?? 0.5, grid.ctrlX, grid.ctrlY);
 			positions[i] = (positions[i] ?? 0) + ox;
@@ -536,12 +549,65 @@ function applySpecializedPreParallaxWarp(
 		return;
 	}
 
-	if (id === 'eye_L_closed' || id === 'eye_R_closed') {
-		const smile = clamp(id === 'eye_L_closed' ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
-		if (smile <= 1e-4) return;
-		const liftY = -3.2 * smile;
+	if (id === 'glasses') {
+		// BUG-04: 低头俯视时温和上抬镜框并略展上缘，避免上框压进上眼眶与睫毛带
+		if (pitchNorm >= 0) return;
+		const downT = -pitchNorm;
+		const yawBoost = 1 + 0.16 * Math.abs(yawNorm);
 		for (let i = 0; i < positions.length; i += 2) {
+			const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+			const topEase = 1 - v;
+			const liftY = -downT * (GLASSES_DOWN_PITCH_LIFT_PX * yawBoost + 2.8 * topEase);
 			positions[i + 1] = (positions[i + 1] ?? 0) + liftY;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_sclera' || id === 'eye_R_sclera') {
+		// BUG-01: 笑眼时仅对下眼白边缘 (v -> 1) 柔和月牙上抬，保持上缘贴牢上睫毛不裂出上眼白
+		const isScreenLeft = id === 'eye_L_sclera';
+		const open = clamp(isScreenLeft ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		if (smile <= 1e-4 || open <= 1e-4) return;
+		for (let i = 0; i < positions.length; i += 2) {
+			const u = clamp(uvs[i] ?? 0.5, 0, 1);
+			const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+			const t = 2 * u - 1;
+			const arch = 1 - t * t;
+			const lowerWeight = v * v;
+			const upperWeight = (1 - v) * (1 - v);
+			const lowerLift = -smile * open * lowerWeight * (2.6 + 4.4 * arch);
+			const upperEase = -smile * open * upperWeight * 0.7 * arch;
+			positions[i + 1] = (positions[i + 1] ?? 0) + lowerLift + upperEase;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_lashes_lower' || id === 'eye_R_lashes_lower') {
+		// BUG-01: 下睫毛与眼白下缘严格同步形成温柔笑眼月牙底弧，杜绝发白毛边
+		const isScreenLeft = id === 'eye_L_lashes_lower';
+		const open = clamp(isScreenLeft ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		if (smile <= 1e-4 || open <= 1e-4) return;
+		for (let i = 0; i < positions.length; i += 2) {
+			const u = clamp(uvs[i] ?? 0.5, 0, 1);
+			const t = 2 * u - 1;
+			const arch = 1 - t * t;
+			const liftY = -smile * open * (2.2 + 3.8 * arch);
+			positions[i + 1] = (positions[i + 1] ?? 0) + liftY;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_closed' || id === 'eye_R_closed') {
+		const isScreenLeft = id === 'eye_L_closed';
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		if (smile <= 1e-4) return;
+		const liftY = -1.8 * smile;
+		for (let i = 0; i < positions.length; i += 2) {
+			const u = uvs[i] ?? 0.5;
+			const arcY = evalClosedSmileArc1D(u, isScreenLeft, smile);
+			positions[i + 1] = (positions[i + 1] ?? 0) + liftY + arcY;
 		}
 		return;
 	}
@@ -582,10 +648,13 @@ function applySpecializedPreParallaxWarp(
 	}
 
 	if (id === 'eye_L_iris' || id === 'eye_R_iris') {
-		const jelly = id === 'eye_L_iris' ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
-		if (!jelly) return;
-		const ox = jelly[0] * 0.3;
-		const oy = jelly[1] * 0.3;
+		const isScreenLeft = id === 'eye_L_iris';
+		const open = clamp(isScreenLeft ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		const jelly = isScreenLeft ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
+		const ox = jelly ? jelly[0] * 0.3 : 0;
+		const oy = (jelly ? jelly[1] * 0.3 : 0) - smile * open * 1.1;
+		if (Math.abs(ox) <= 1e-6 && Math.abs(oy) <= 1e-6) return;
 		for (let i = 0; i < positions.length; i += 2) {
 			positions[i] = (positions[i] ?? 0) + ox;
 			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
@@ -594,10 +663,13 @@ function applySpecializedPreParallaxWarp(
 	}
 
 	if (id === 'eye_L_highlights' || id === 'eye_R_highlights') {
-		const jelly = id === 'eye_L_highlights' ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
-		if (!jelly) return;
-		const ox = jelly[0];
-		const oy = jelly[1];
+		const isScreenLeft = id === 'eye_L_highlights';
+		const open = clamp(isScreenLeft ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		const jelly = isScreenLeft ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
+		const ox = jelly ? jelly[0] : 0;
+		const oy = (jelly ? jelly[1] : 0) - smile * open * 1.1;
+		if (Math.abs(ox) <= 1e-6 && Math.abs(oy) <= 1e-6) return;
 		for (let i = 0; i < positions.length; i += 2) {
 			positions[i] = (positions[i] ?? 0) + ox;
 			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
@@ -608,7 +680,11 @@ function applySpecializedPreParallaxWarp(
 	if (id === 'mouth_closed') {
 		const form = clamp(params.ParamMouthForm, -1, 1);
 		if (Math.abs(form) <= 1e-5) return;
+		// BUG-05: 单源柔和微笑曲线 + 微笑横向舒展，杜绝双叠加缩成窄尖 V 勾
+		const sx = form >= 0 ? 1 + 0.16 * form : 1 + 0.08 * form;
+		const px = part.pivot.x;
 		for (let i = 0; i < positions.length; i += 2) {
+			positions[i] = px + ((positions[i] ?? 0) - px) * sx;
 			positions[i + 1] = (positions[i + 1] ?? 0) + evalMouthCurve1D(uvs[i] ?? 0.5, form, 0);
 		}
 		return;
@@ -767,6 +843,7 @@ function applyDeformerToVertices(
 			const isNose = part.id === 'nose';
 			const isEar = part.id === 'ear_L' || part.id === 'ear_R';
 			const isBackHair = !isBody && deformer.depth < 0 && part.id === 'hair_back';
+			const isSideHair = !isBody && (part.id === 'hair_side_L' || part.id === 'hair_side_R');
 
 			let baseDepthX = deformer.depth;
 			let baseDepthY = deformer.depth;
@@ -796,7 +873,7 @@ function applyDeformerToVertices(
 				let depthY = baseDepthY;
 				if (isBackHair) {
 					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
-					const tX = smoothstep(0.0, 0.55, v);
+					const tX = smoothstep(0.0, 0.48, v);
 					depthX = HAIR_BACK_CROWN_DEPTH_X + (deformer.depth - HAIR_BACK_CROWN_DEPTH_X) * tX;
 					if (sinPitch < 0) {
 						const tDown = smoothstep(0.05, 0.78, v);
@@ -813,7 +890,11 @@ function applyDeformerToVertices(
 
 				const dxParallax = depthX * sinYaw * radius * PARALLAX_GAIN_X;
 				const dyParallax = -depthY * sinPitch * radius * PARALLAX_GAIN_Y;
-				const factorX = scaleCosX - CYLINDER_ASYM_X * deformer.cylinderSquash * sinYaw * rx;
+				let factorX = scaleCosX - CYLINDER_ASYM_X * deformer.cylinderSquash * sinYaw * rx;
+				// BUG-02: 后发与侧发绝不因不对称圆柱缩放把背侧发丝向外膨胀扯成硬三角翼
+				if (isBackHair || isSideHair) {
+					factorX = Math.min(1.0, factorX);
+				}
 				const factorY = scaleCosY + CYLINDER_ASYM_Y * deformer.cylinderSquash * sinPitch * ry;
 
 				positions[i] = axis.x + dx * factorX + dxParallax;
@@ -867,6 +948,41 @@ function sampleParentPhysicsOffset(
 	return [dxTotal, dyTotal];
 }
 
+function applyHairGravityCounterDroop(
+	positions: Float32Array,
+	uvs: Float32Array,
+	part: RigPart,
+	headAngleRad: number,
+): void {
+	if (Math.abs(headAngleRad) <= 1e-4) return;
+	const id = part.id;
+	if (id !== 'hair_back' && id !== 'hair_side_L' && id !== 'hair_side_R') return;
+
+	// BUG-02: 歪头时对中下部发丝施加重力反旋垂落补偿，高侧悬空发尾垂落更强，发根紧咬头皮
+	const isBack = id === 'hair_back';
+	const isHighSide =
+		(id === 'hair_side_R' && headAngleRad < 0) || (id === 'hair_side_L' && headAngleRad > 0);
+	const droopGain = isBack ? 0.62 : isHighSide ? 0.64 : 0.44;
+	const rootX = part.pivot.x;
+	const rootY = isBack ? part.bounds.y + part.bounds.height * 0.22 : part.pivot.y;
+	const absAngle = Math.abs(headAngleRad);
+
+	for (let i = 0; i < positions.length; i += 2) {
+		const v = clamp(uvs[i + 1] ?? 0, 0, 1);
+		const w = smoothstep(0.16, 0.96, v);
+		if (w <= 1e-5) continue;
+		const counterAngle = -headAngleRad * droopGain * w;
+		const c = Math.cos(counterAngle);
+		const s = Math.sin(counterAngle);
+		const rx = (positions[i] ?? 0) - rootX;
+		const ry = (positions[i + 1] ?? 0) - rootY;
+		// 轻微重力下沉补偿让发尾自然贴肩垂坠
+		const gravityDropY = absAngle * (isBack ? 10 : 7) * w;
+		positions[i] = rootX + rx * c - ry * s;
+		positions[i + 1] = rootY + rx * s + ry * c + gravityDropY;
+	}
+}
+
 export function evaluateRigMeshes(
 	templates: RigMeshTemplates,
 	params: Readonly<Record<ModelParamId, number>>,
@@ -901,6 +1017,11 @@ export function evaluateRigMeshes(
 
 		let fkDx = 0;
 		let fkDy = 0;
+		// BUG-02: 歪头时将有效旋转轴平滑下移至接近寰枕关节 (headAxis.y + HEAD_ROLL_PIVOT_DROP_Y)，
+		// 消除下巴相对颈柱甩移偏滑，同时保持 head_root 纯旋转角严格等于 ParamAngleZ
+		const rollCompDx = Math.sin(headAngleRad) * HEAD_ROLL_PIVOT_DROP_Y;
+		const rollCompDy = (1 - Math.cos(headAngleRad)) * HEAD_ROLL_PIVOT_DROP_Y;
+
 		if (neckEval && neckTpl) {
 			const restTop = sampleGridPoint(neckTpl.restPositions, neckTpl.cols, neckTpl.rows, 0.5, 0.14);
 			const liveTop = sampleGridPoint(neckEval.positions, neckTpl.cols, neckTpl.rows, 0.5, 0.14);
@@ -912,11 +1033,18 @@ export function evaluateRigMeshes(
 				restTop[0] * Math.sin(torsoRigid.angleRad) +
 				restTop[1] * Math.cos(torsoRigid.angleRad) +
 				torsoRigid.ty;
-			fkDx = (liveTop[0] - torsoRestTopX) * 0.55;
-			fkDy = (liveTop[1] - torsoRestTopY) * 0.55;
+			fkDx = (liveTop[0] - torsoRestTopX) * 0.65 + rollCompDx;
+			fkDy = (liveTop[1] - torsoRestTopY) * 0.65 + rollCompDy;
 			liveHeadPivot = {
-				x: templates.headAxis.x + (liveTop[0] - restTop[0]) * 0.55,
-				y: templates.headAxis.y + (liveTop[1] - restTop[1]) * 0.55,
+				x: templates.headAxis.x + (liveTop[0] - restTop[0]) * 0.65 + rollCompDx,
+				y: templates.headAxis.y + (liveTop[1] - restTop[1]) * 0.65 + rollCompDy,
+			};
+		} else {
+			fkDx = rollCompDx;
+			fkDy = rollCompDy;
+			liveHeadPivot = {
+				x: templates.headAxis.x + rollCompDx,
+				y: templates.headAxis.y + rollCompDy,
 			};
 		}
 
@@ -1055,6 +1183,9 @@ export function evaluateRigMeshes(
 			);
 		}
 
+		if (part.parentId === 'head_root') {
+			applyHairGravityCounterDroop(positions, tpl.uvs, part, headAngleRad);
+		}
 		applyRigidToPositions(positions, parentRigid);
 
 		const localRigid = makeRigidAroundPivot(

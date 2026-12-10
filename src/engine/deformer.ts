@@ -37,8 +37,17 @@ const GLASSES_DEPTH_Y = 0.25;
 const GLASSES_DOWN_PITCH_LIFT_PX = 1.9;
 const NOSE_DEPTH_X = 0.36;
 const NOSE_DEPTH_Y = 0.25;
-const EAR_DEPTH_X = -0.22;
-const EAR_DEPTH_Y = 0.12;
+const EAR_NEAR_DEPTH_X = -0.106;
+const EAR_FAR_DEPTH_X = -0.215;
+const EAR_DEPTH_Y = -0.165;
+const EAR_NEAR_OUTER_SCALE_X = 0.06;
+const EAR_NEAR_INNER_TAB_SCALE_X = 0.08;
+const EAR_FAR_SQUASH_X = 0.44;
+const EAR_FAR_SQUASH_Y = 0.055;
+const EAR_PITCH_SQUASH_Y = 0.045;
+const EAR_PITCH_TILT_DEG = 3.2;
+const EAR_YAW_TILT_DEG = 1.6;
+const EAR_PITCH_OUTER_SHEAR_PX = 1.8;
 const HAIR_CROWN_SHARED_DEPTH_X = 0.18;
 const HAIR_CROWN_SHARED_DEPTH_Y = 0.16;
 const HAIR_BACK_CROWN_DEPTH_X = 0.08;
@@ -860,6 +869,51 @@ function applyDeformerToVertices(
 			const isSideHair = !isBody && (part.id === 'hair_side_L' || part.id === 'hair_side_R');
 			const isBangs = !isBody && part.id === 'hair_bangs';
 
+			if (isEar) {
+				// 真正的 2.5D 头侧耳朵透视跟随：
+				// 1) 俯仰反向 3D 视差（耳在转轴后方，抬头下沉、低头上抬）+ 绕耳根轻倾转与纵向透视压缩
+				// 2) 转头左右镜像非对称：近侧耳紧咬脸颊内延舌片并外廓微展饱满，远侧耳绕耳根大幅水平压扁并顺滑收隐入脸后
+				const sideSign = part.id === 'ear_L' ? -1 : 1;
+				const turnFactor = sideSign * normX;
+				const nearT = Math.max(0, -turnFactor);
+				const farT = Math.max(0, turnFactor);
+
+				const earDepthX = EAR_NEAR_DEPTH_X * nearT + EAR_FAR_DEPTH_X * farT;
+				const headSquashX = 1 - 0.05 * (1 - cosYaw);
+				const headSquashY = 1 - 0.06 * (1 - cosPitch);
+				const dxP = part.pivot.x - axis.x;
+				const dyP = part.pivot.y - axis.y;
+				const newPivotX =
+					axis.x + dxP * headSquashX + earDepthX * sinYaw * radius * PARALLAX_GAIN_X;
+				const newPivotY =
+					axis.y + dyP * headSquashY - EAR_DEPTH_Y * sinPitch * radius * PARALLAX_GAIN_Y;
+
+				const outerScaleX = 1 + EAR_NEAR_OUTER_SCALE_X * nearT - EAR_FAR_SQUASH_X * farT;
+				const innerScaleX = 1 + EAR_NEAR_INNER_TAB_SCALE_X * nearT - EAR_FAR_SQUASH_X * farT;
+				const scaleY = 1 - EAR_FAR_SQUASH_Y * farT - EAR_PITCH_SQUASH_Y * Math.abs(normY);
+
+				const tiltRad =
+					(sideSign * normY * EAR_PITCH_TILT_DEG - sideSign * normX * EAR_YAW_TILT_DEG) *
+					DEG_TO_RAD;
+				const cosT = Math.cos(tiltRad);
+				const sinT = Math.sin(tiltRad);
+				const outerSpanRef = Math.max(part.bounds.width * 0.5, 20);
+
+				for (let i = 0; i < positions.length; i += 2) {
+					const lx = (positions[i] ?? 0) - part.pivot.x;
+					const ly = (positions[i + 1] ?? 0) - part.pivot.y;
+					const isOuterSide = lx * sideSign >= 0;
+					const sx = isOuterSide ? outerScaleX : innerScaleX;
+					const sxLx = lx * sx;
+					const outerFrac = clamp((lx * sideSign) / outerSpanRef, 0, 1);
+					const syLy = ly * scaleY + normY * EAR_PITCH_OUTER_SHEAR_PX * outerFrac;
+
+					positions[i] = newPivotX + sxLx * cosT - syLy * sinT;
+					positions[i + 1] = newPivotY + sxLx * sinT + syLy * cosT;
+				}
+				return;
+			}
+
 			let baseDepthX = deformer.depth;
 			let baseDepthY = deformer.depth;
 			if (isGlasses) {
@@ -868,9 +922,6 @@ function applyDeformerToVertices(
 			} else if (isNose) {
 				baseDepthX = NOSE_DEPTH_X;
 				baseDepthY = NOSE_DEPTH_Y;
-			} else if (isEar) {
-				baseDepthX = EAR_DEPTH_X;
-				baseDepthY = EAR_DEPTH_Y;
 			}
 
 			const scaleCosX = 1 - deformer.cylinderSquash * (1 - cosYaw);

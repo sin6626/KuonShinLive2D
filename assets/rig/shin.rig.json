@@ -379,25 +379,25 @@
       "bounds": {
         "x": 459.315,
         "y": 282.041,
-        "width": 35.963,
+        "width": 54.3726,
         "height": 48.378
       },
-      "textureScale": 4.671468,
+      "textureScale": 4.671471,
       "pivot": {
-        "x": 487.366,
+        "x": 485.208,
         "y": 306.23
       },
       "meshGrid": {
         "cols": 4,
         "rows": 4
       },
-      "depth": -0.22,
+      "depth": -0.16,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": -0.22,
+          "depth": -0.16,
           "cylinderSquash": 0.18,
           "source": "head"
         }
@@ -409,27 +409,27 @@
       "zIndex": 9,
       "parentId": "head_root",
       "bounds": {
-        "x": 601.452,
+        "x": 583.0429,
         "y": 280.757,
-        "width": 35.748,
+        "width": 54.1571,
         "height": 49.02
       },
-      "textureScale": 4.67159,
+      "textureScale": 4.671594,
       "pivot": {
-        "x": 609.317,
+        "x": 611.461,
         "y": 305.267
       },
       "meshGrid": {
         "cols": 4,
         "rows": 4
       },
-      "depth": -0.22,
+      "depth": -0.16,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": -0.22,
+          "depth": -0.16,
           "cylinderSquash": 0.18,
           "source": "head"
         }

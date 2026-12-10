@@ -677,4 +677,143 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 			}
 		}
 	});
+
+	it('produces true 3D opposite pitch parallax on both ears (sink on pitch-up, lift on pitch-down)', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+		const upFrame = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleY: 30 });
+		const downFrame = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleY: -30 });
+
+		const meanY = (positions: Float32Array): number => {
+			let sum = 0;
+			const count = positions.length / 2;
+			for (let i = 1; i < positions.length; i += 2) sum += positions[i] ?? 0;
+			return sum / count;
+		};
+
+		const restFaceY = meanY(restFrame.byId.get('face_base')!.positions);
+		const restEarLY = meanY(restFrame.byId.get('ear_L')!.positions);
+		const restEarRY = meanY(restFrame.byId.get('ear_R')!.positions);
+
+		// 抬头 (ParamAngleY=+30)：脸部上抬 (-y)，双耳位于转轴后方明确下沉 (+y)
+		const upFaceY = meanY(upFrame.byId.get('face_base')!.positions);
+		const upEarLY = meanY(upFrame.byId.get('ear_L')!.positions);
+		const upEarRY = meanY(upFrame.byId.get('ear_R')!.positions);
+		expect(upFaceY).toBeLessThan(restFaceY - 2.0);
+		expect(upEarLY).toBeGreaterThan(restEarLY + 4.0);
+		expect(upEarRY).toBeGreaterThan(restEarRY + 4.0);
+		expect((upEarLY - restEarLY) - (upFaceY - restFaceY)).toBeGreaterThanOrEqual(10.0);
+
+		// 低头 (ParamAngleY=-30)：脸部下沉 (+y)，双耳明确上抬 (-y)
+		const downFaceY = meanY(downFrame.byId.get('face_base')!.positions);
+		const downEarLY = meanY(downFrame.byId.get('ear_L')!.positions);
+		const downEarRY = meanY(downFrame.byId.get('ear_R')!.positions);
+		expect(downFaceY).toBeGreaterThan(restFaceY + 4.0);
+		expect(downEarLY).toBeLessThan(restEarLY - 4.0);
+		expect(downEarRY).toBeLessThan(restEarRY - 4.0);
+		expect((downFaceY - restFaceY) - (downEarLY - restEarLY)).toBeGreaterThanOrEqual(10.0);
+	});
+
+	it('symmetrically squashes far ear and keeps near ear full on Yaw +/-30', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+		const yawPos = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: 30 });
+		const yawNeg = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: -30 });
+
+		const widthOf = (frame: ReturnType<typeof evaluateRigMeshes>, id: string): number => {
+			const box = getBBox(frame.byId.get(id)!.positions);
+			return box.maxX - box.minX;
+		};
+
+		const restL = widthOf(restFrame, 'ear_L');
+		const restR = widthOf(restFrame, 'ear_R');
+
+		// ParamAngleX=+30: ear_R 为远侧耳大幅透视压扁 (<=0.68x)，ear_L 为近侧耳饱满微展 (>=0.98x)
+		expect(widthOf(yawPos, 'ear_R')).toBeLessThanOrEqual(restR * 0.68);
+		expect(widthOf(yawPos, 'ear_L')).toBeGreaterThanOrEqual(restL * 0.98);
+
+		// ParamAngleX=-30: 完全左右镜像对称
+		expect(widthOf(yawNeg, 'ear_L')).toBeLessThanOrEqual(restL * 0.68);
+		expect(widthOf(yawNeg, 'ear_R')).toBeGreaterThanOrEqual(restR * 0.98);
+	});
+
+	it('keeps near ear root strictly tucked inside deformed face_base cheek across extreme yaw and diagonal poses', () => {
+		const sampleMeshUv = (
+			frame: ReturnType<typeof evaluateRigMeshes>,
+			partId: string,
+			u: number,
+			v: number,
+		): readonly [number, number] => {
+			const evaluated = frame.byId.get(partId)!;
+			const cols = evaluated.part.meshGrid.cols;
+			const rows = evaluated.part.meshGrid.rows;
+			const fu = Math.max(0, Math.min(1, u)) * cols;
+			const fv = Math.max(0, Math.min(1, v)) * rows;
+			const c0 = Math.min(cols - 1, Math.floor(fu));
+			const r0 = Math.min(rows - 1, Math.floor(fv));
+			const tu = fu - c0;
+			const tv = fv - r0;
+			const stride = cols + 1;
+			const p = evaluated.positions;
+			const at = (c: number, r: number): readonly [number, number] => [
+				p[(r * stride + c) * 2] ?? 0,
+				p[(r * stride + c) * 2 + 1] ?? 0,
+			];
+			const p00 = at(c0, r0);
+			const p10 = at(c0 + 1, r0);
+			const p01 = at(c0, r0 + 1);
+			const p11 = at(c0 + 1, r0 + 1);
+			return [
+				p00[0] * (1 - tu) * (1 - tv) +
+					p10[0] * tu * (1 - tv) +
+					p01[0] * (1 - tu) * tv +
+					p11[0] * tu * tv,
+				p00[1] * (1 - tu) * (1 - tv) +
+					p10[1] * tu * (1 - tv) +
+					p01[1] * (1 - tu) * tv +
+					p11[1] * tu * tv,
+			];
+		};
+
+		const cases: ReadonlyArray<{
+			readonly label: string;
+			readonly nearEar: 'ear_L' | 'ear_R';
+			readonly params: Partial<Record<ModelParamId, number>>;
+		}> = [
+			{ label: 'Yaw +30', nearEar: 'ear_L', params: { ParamAngleX: 30 } },
+			{ label: 'Yaw -30', nearEar: 'ear_R', params: { ParamAngleX: -30 } },
+			{
+				label: 'Diag +30/+30/+15',
+				nearEar: 'ear_L',
+				params: { ParamAngleX: 30, ParamAngleY: 30, ParamAngleZ: 15 },
+			},
+			{
+				label: 'Diag -30/-30/-15',
+				nearEar: 'ear_R',
+				params: { ParamAngleX: -30, ParamAngleY: -30, ParamAngleZ: -15 },
+			},
+		];
+
+		for (const item of cases) {
+			const frame = evaluateRigMeshes(templates, { ...createDefaultParams(), ...item.params });
+			const headAngle = frame.byId.get('face_base')!.worldRigid.angleRad;
+			const cosA = Math.cos(-headAngle);
+			const sinA = Math.sin(-headAngle);
+
+			// 分别检查耳根中线对应的 face_base 脸颊真实轮廓与近侧耳不透明舌片内边界（u=0.80 / 0.20）
+			const cheekPt =
+				item.nearEar === 'ear_L'
+					? sampleMeshUv(frame, 'face_base', 0.112, 0.709)
+					: sampleMeshUv(frame, 'face_base', 0.888, 0.709);
+			const earTabInnerPt =
+				item.nearEar === 'ear_L'
+					? sampleMeshUv(frame, 'ear_L', 0.80, 0.50)
+					: sampleMeshUv(frame, 'ear_R', 0.20, 0.50);
+
+			// 投影回头部局部横轴：正值表示近侧耳不透明舌片严格深入脸颊背后（零缝隙）
+			const localDx =
+				item.nearEar === 'ear_L'
+					? (earTabInnerPt[0] - cheekPt[0]) * cosA - (earTabInnerPt[1] - cheekPt[1]) * sinA
+					: (cheekPt[0] - earTabInnerPt[0]) * cosA - (cheekPt[1] - earTabInnerPt[1]) * sinA;
+			expect(localDx, `${item.label} near ear opaque tab overlap`).toBeGreaterThan(1.0);
+		}
+	});
 });

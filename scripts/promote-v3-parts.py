@@ -232,6 +232,181 @@ def trim_hair_bangs_side_wings(
     return Image.fromarray(cropped, mode="RGBA"), new_box
 
 
+def extend_ear_root_tab(
+    img: Image.Image,
+    logical_box: list[float],
+    side: str,
+) -> tuple[Image.Image, list[float]]:
+    """Extend a smooth skin-toned root overlap tab on the face-facing side of ear_L / ear_R.
+
+    Keeps every original opaque ear pixel, outer contour line, and inner ear anatomy 100% intact
+    while adding ~17 logical px of seamless skin backing that stays hidden behind face_base (zIndex 10)
+    at rest and prevents any root tear or dark hair gap under extreme yaw/pitch/roll.
+    """
+    orig = np.asarray(img.convert("RGBA"), dtype=np.float32)
+    h, w = orig.shape[:2]
+    lx0, ly0, lx1, ly1 = [float(v) for v in logical_box]
+    logical_w = lx1 - lx0
+    scale = w / max(logical_w, 1e-6)
+
+    is_left = side == "L"
+    pad_logical = 18.5
+    pad_px = int(round(pad_logical * scale))
+    new_w = w + pad_px
+    x_offset = 0 if is_left else pad_px
+
+    # Place original ear into expanded canvas
+    canvas_orig = np.zeros((h, new_w, 4), dtype=np.float32)
+    canvas_orig[:, x_offset : x_offset + w, :] = orig
+
+    # Detect the clean skin-only face-facing cut rows (excluding dark top/bottom outer ink strokes)
+    edge_xs = np.full(h, -1, dtype=np.int32)
+    is_skin_cut_row = np.zeros(h, dtype=bool)
+    raw_skin_rgb = np.zeros((h, 3), dtype=np.float32)
+    has_skin_rgb = np.zeros(h, dtype=bool)
+
+    for y in range(h):
+        xs = np.where(canvas_orig[y, :, 3] >= 180.0)[0]
+        if len(xs) < 6:
+            continue
+        ex = int(xs[-1]) if is_left else int(xs[0])
+        edge_xs[y] = ex
+        edge_rgb = canvas_orig[y, ex, :3]
+        edge_luma = 0.299 * edge_rgb[0] + 0.587 * edge_rgb[1] + 0.114 * edge_rgb[2]
+
+        # Sample bright cheek-side skin strictly near the cut (2..12 px inward), rejecting dark inner folds/shadows
+        if is_left:
+            s0 = max(int(xs[0]) + 4, ex - 12)
+            s1 = max(s0 + 1, ex - 1)
+        else:
+            s0 = min(new_w - 1, ex + 2)
+            s1 = min(int(xs[-1]) - 3, ex + 13)
+        if s1 > s0:
+            patch = canvas_orig[y, s0:s1, :]
+            opaque = patch[:, 3] >= 220.0
+            if np.any(opaque):
+                p_rgb = patch[opaque, :3]
+                luma = 0.299 * p_rgb[:, 0] + 0.587 * p_rgb[:, 1] + 0.114 * p_rgb[:, 2]
+                warm_skin = (luma >= 168.0) & (p_rgb[:, 0] > p_rgb[:, 1] + 12.0)
+                if int(np.count_nonzero(warm_skin)) >= 3:
+                    # Take the 65th percentile warm skin tone so it matches the luminous cheek-ear transition seamlessly
+                    raw_skin_rgb[y] = np.percentile(p_rgb[warm_skin], 65, axis=0)
+                    has_skin_rgb[y] = True
+                else:
+                    k = max(1, int(math.ceil(len(luma) * 0.45)))
+                    top_idx = np.argsort(luma)[-k:]
+                    raw_skin_rgb[y] = np.median(p_rgb[top_idx], axis=0)
+                    has_skin_rgb[y] = True
+
+        if edge_luma >= 145.0 and edge_rgb[0] > edge_rgb[1] + 15.0:
+            is_skin_cut_row[y] = True
+
+    cut_rows = np.where(is_skin_cut_row)[0]
+    if len(cut_rows) < 10:
+        raise RuntimeError(f"Failed to locate face-facing cut rows on ear_{side}")
+    y_skin_top = int(cut_rows[0])
+    y_skin_bot = int(cut_rows[-1])
+
+    # Interpolate and vertically Gaussian-smooth sampled skin tones across rows (zero horizontal streaks)
+    valid_rows = np.where(has_skin_rgb)[0]
+    interp_rgb = np.zeros((h, 3), dtype=np.float32)
+    ys_all = np.arange(h, dtype=np.float32)
+    for ch in range(3):
+        interp_rgb[:, ch] = np.interp(ys_all, valid_rows.astype(np.float32), raw_skin_rgb[valid_rows, ch])
+
+    sigma_y = 9.0
+    k_rad = int(math.ceil(sigma_y * 3.0))
+    ky = np.arange(-k_rad, k_rad + 1, dtype=np.float32)
+    kern = np.exp(-0.5 * (ky / sigma_y) ** 2)
+    kern /= kern.sum()
+    smooth_rgb = np.zeros_like(interp_rgb)
+    for ch in range(3):
+        padded = np.pad(interp_rgb[:, ch], k_rad, mode="edge")
+        smooth_rgb[:, ch] = np.convolve(padded, kern, mode="valid")
+
+    # Build pure skin overlap backing layer strictly behind original ear pixels.
+    # Match cheek skin tone seamlessly and continue a subtle soft lower jawline contour stroke
+    # along the lower edge of the tab so near-ear cheek exposure at +-30 deg yaw has zero flat edge.
+    tab_layer = np.zeros((h, new_w, 4), dtype=np.float32)
+    y_start = max(0, y_skin_top - 1)
+    y_end = min(h - 1, y_skin_bot + 1)
+    tab_len_full = 20.8 * scale
+    feather_end_px = max(6.0, 3.2 * scale)
+    anchor_inset_px = 4
+    cheek_skin_rgb = np.array([255.0, 215.0, 211.0], dtype=np.float32)
+    jaw_line_rgb = np.array([108.0, 48.0, 62.0], dtype=np.float32)
+
+    for y in range(y_start, y_end + 1):
+        ex = int(edge_xs[y])
+        if ex < 0:
+            continue
+        t_top = float(np.clip((y - y_start) / 6.0, 0.0, 1.0))
+        t_bot = float(np.clip((y_end - y) / 7.0, 0.0, 1.0))
+        env_top = t_top * t_top * (3.0 - 2.0 * t_top)
+        env_bot = t_bot * t_bot * (3.0 - 2.0 * t_bot)
+        env_y = min(env_top, env_bot)
+        if env_y <= 1e-4:
+            continue
+
+        row_tab_len = tab_len_full * (0.62 + 0.38 * env_y)
+        rgb_row = smooth_rgb[y]
+        if is_left:
+            x_begin = max(0, ex - anchor_inset_px)
+            x_finish = min(new_w - 1, int(math.ceil(ex + row_tab_len)))
+            xs_span = np.arange(x_begin, x_finish + 1, dtype=np.float32)
+            dist = xs_span - float(ex)
+        else:
+            x_finish = min(new_w - 1, ex + anchor_inset_px)
+            x_begin = max(0, int(math.floor(ex - row_tab_len)))
+            xs_span = np.arange(x_begin, x_finish + 1, dtype=np.float32)
+            dist = float(ex) - xs_span
+
+        # Gently slope bottom edge upward along cheek-jaw curvature
+        jaw_taper_y = float(y_end) - np.maximum(0.0, dist) * 0.16
+        dist_from_jaw = jaw_taper_y - float(y)
+        jaw_env = np.clip(dist_from_jaw / 3.5, 0.0, 1.0)
+        jaw_env = jaw_env * jaw_env * (3.0 - 2.0 * jaw_env)
+
+        tip_t = np.clip((row_tab_len - dist) / feather_end_px, 0.0, 1.0)
+        tip_alpha = tip_t * tip_t * (3.0 - 2.0 * tip_t)
+        inner_t = np.clip((dist + float(anchor_inset_px)) / float(anchor_inset_px), 0.0, 1.0)
+        alpha_row = 255.0 * tip_alpha * inner_t * env_top * jaw_env
+
+        # Blend smoothly from ear-cut skin into the exact face_base cheek skin luminance
+        blend_cheek = np.clip(dist / max(tab_len_full * 0.45, 1.0), 0.0, 1.0)[:, None] * 0.78
+        rgb_span = rgb_row[None, :] * (1.0 - blend_cheek) + cheek_skin_rgb[None, :] * blend_cheek
+
+        # Subtle continued earlobe-to-jaw outline strictly on the bottom 4.5px rim of the tab
+        rim_w = np.clip(1.0 - np.abs(dist_from_jaw - 2.2) / 2.6, 0.0, 1.0)
+        rim_fade = np.clip(1.0 - np.maximum(0.0, dist) / max(tab_len_full * 0.75, 1.0), 0.0, 1.0)
+        rim_strength = (rim_w * rim_w * rim_fade * 0.72)[:, None]
+        rgb_span = rgb_span * (1.0 - rim_strength) + jaw_line_rgb[None, :] * rim_strength
+
+        tab_layer[y, x_begin : x_finish + 1, :3] = rgb_span
+        tab_layer[y, x_begin : x_finish + 1, 3] = alpha_row
+
+    # Standard Source-Over composite: original ear OVER skin backing tab
+    src_a = canvas_orig[:, :, 3:4] / 255.0
+    dst_a = tab_layer[:, :, 3:4] / 255.0
+    out_a = src_a + dst_a * (1.0 - src_a)
+    out_rgb = np.where(
+        out_a > 1e-5,
+        (canvas_orig[:, :, :3] * src_a + tab_layer[:, :, :3] * dst_a * (1.0 - src_a)) / np.maximum(out_a, 1e-5),
+        0.0,
+    )
+    merged = np.concatenate([out_rgb, out_a * 255.0], axis=2)
+    u8 = np.clip(np.round(merged), 0, 255).astype(np.uint8)
+    u8 = dilate_rgb_edges(u8, iterations=2)
+
+    pad_logical_exact = pad_px / scale
+    new_box = (
+        [lx0, ly0, lx1 + pad_logical_exact, ly1]
+        if is_left
+        else [lx0 - pad_logical_exact, ly0, lx1, ly1]
+    )
+    return Image.fromarray(u8, mode="RGBA"), new_box
+
+
 def clean_neck_chin_wings(img: Image.Image) -> Image.Image:
     """Remove chin cheek wings protruding outside the neck column so extreme yaw never reveals a ghost chin."""
     arr = np.asarray(img.convert("RGBA"), dtype=np.float32).copy()
@@ -303,6 +478,7 @@ def build_part_spec(
     tex_w: int,
     tex_h: int,
     side_r_box: list[float] | None = None,
+    orig_logical_box: list[float] | None = None,
 ) -> dict[str, Any]:
     x0, y0, x1, y1 = logical_box
     w = round(x1 - x0, 4)
@@ -419,10 +595,17 @@ def build_part_spec(
         ]
         extra["stencilRef"] = 4
     elif part_id in ("ear_L", "ear_R"):
-        pivot = {"x": round(x1 - w * 0.22, 3) if part_id == "ear_L" else round(x0 + w * 0.22, 3), "y": cy}
-        depth = -0.22
+        # Anchor pivot strictly at the original cheek-ear root junction (independent of the inner skin overlap tab)
+        ref_x0, ref_y0, ref_x1, ref_y1 = orig_logical_box if orig_logical_box is not None else logical_box
+        ref_w = ref_x1 - ref_x0
+        ref_cy = round((ref_y0 + ref_y1) * 0.5, 3)
+        pivot = {
+            "x": round(ref_x1 - ref_w * 0.28, 3) if part_id == "ear_L" else round(ref_x0 + ref_w * 0.28, 3),
+            "y": ref_cy,
+        }
+        depth = -0.16
         deformers = [
-            {"type": "yawPitchParallax", "depth": -0.22, "cylinderSquash": 0.18, "source": "head"},
+            {"type": "yawPitchParallax", "depth": -0.16, "cylinderSquash": 0.18, "source": "head"},
         ]
     elif part_id in ("hair_side_L", "hair_side_R"):
         pivot = {"x": round(x1 - w * 0.25, 3) if part_id == "hair_side_L" else round(x0 + w * 0.25, 3), "y": round(y0 + h * 0.08, 3)}
@@ -874,11 +1057,18 @@ def main() -> None:
         dst_path = DST_PARTS_DIR / f"{part_id}.png"
         scale = RESIZE_SCALES.get(part_id)
         logical_box = list(entry["logical_box"])
+        orig_logical_box = list(logical_box)
 
         if part_id == "hair_bangs":
             with Image.open(src_path) as im:
                 trimmed, logical_box = trim_hair_bangs_side_wings(im, logical_box)
                 out_im = resize_premultiplied(trimmed, scale) if scale is not None else trimmed
+                out_im.save(dst_path, format="PNG", optimize=True)
+                tw, th = out_im.size
+        elif part_id in ("ear_L", "ear_R"):
+            with Image.open(src_path) as im:
+                side = "L" if part_id == "ear_L" else "R"
+                out_im, logical_box = extend_ear_root_tab(im, logical_box, side)
                 out_im.save(dst_path, format="PNG", optimize=True)
                 tw, th = out_im.size
         elif scale is not None:
@@ -898,7 +1088,17 @@ def main() -> None:
 
         raw_bytes += tw * th * 4
         mip_bytes += compute_mipmapped_bytes(tw, th)
-        part_specs.append(build_part_spec(part_id, z_idx, logical_box, tw, th, side_r_box=side_r_box))
+        part_specs.append(
+            build_part_spec(
+                part_id,
+                z_idx,
+                logical_box,
+                tw,
+                th,
+                side_r_box=side_r_box,
+                orig_logical_box=orig_logical_box,
+            )
+        )
 
     manifest = build_rig_manifest(part_specs)
     DST_RIG_PATH.parent.mkdir(parents=True, exist_ok=True)

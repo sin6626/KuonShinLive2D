@@ -261,11 +261,16 @@ export interface RigPart {
 	readonly rigidFollowParent?: boolean;
 	readonly anchorUv?: Point2D;
 	readonly opacityParam?: ModelParamId;
+	readonly stencilRef?: number;
+	readonly overBangsAlpha?: number;
+	readonly castBangShadow?: boolean;
 }
 
 export interface RigPhysicsChain {
 	readonly id: string;
 	readonly targetPartId: string;
+	readonly segments?: number;
+	readonly mode?: 'pendulum' | 'eyeJelly';
 	readonly inputWeights: Readonly<Partial<Record<ModelParamId, number>>>;
 	readonly stiffness: number;
 	readonly damping: number;

@@ -12,12 +12,14 @@ const VERTEX_SHADER_SRC = `#version 300 es
 in vec2 aPos;
 in vec2 aUv;
 uniform vec4 uCameraTransform;
+uniform vec2 uPosOffset;
 out vec2 vUv;
 void main() {
 	vUv = aUv;
+	vec2 worldPos = aPos + uPosOffset;
 	gl_Position = vec4(
-		aPos.x * uCameraTransform.x + uCameraTransform.y,
-		aPos.y * uCameraTransform.z + uCameraTransform.w,
+		worldPos.x * uCameraTransform.x + uCameraTransform.y,
+		worldPos.y * uCameraTransform.z + uCameraTransform.w,
 		0.0,
 		1.0
 	);
@@ -30,6 +32,7 @@ in vec2 vUv;
 uniform sampler2D uTex;
 uniform float uOpacity;
 uniform int uRenderMode;
+uniform vec4 uTintColor;
 out vec4 outColor;
 void main() {
 	vec4 texel = texture(uTex, vUv);
@@ -48,20 +51,44 @@ void main() {
 		outColor = vec4(1.0, 1.0, 1.0, 1.0);
 		return;
 	}
+	if (uRenderMode == 4) {
+		float a = texel.a * uOpacity;
+		if (a < 0.004) discard;
+		outColor = vec4(uTintColor.rgb * a, a);
+		return;
+	}
 	outColor = texel * uOpacity;
 }
 `;
 
-const EYE_OPEN_SKIP_THRESHOLD = 0.01;
-const STENCIL_REF_BY_MASK_ID: Readonly<Record<string, number>> = {
+const EYE_OPEN_SKIP_THRESHOLD = 0.08;
+const STENCIL_REF_BANGS = 6;
+const FALLBACK_STENCIL_REF_BY_MASK_ID: Readonly<Record<string, number>> = {
+	eye_L_sclera: 1,
+	eye_R_sclera: 2,
+	mouth_cavity: 3,
+	face_base: 4,
+	neck: 5,
 	eye_left_sclera: 1,
 	eye_right_sclera: 2,
 };
+
+const CHIN_SHADOW_RGB: readonly [number, number, number] = [40 / 255, 26 / 255, 70 / 255];
+const CHIN_SHADOW_ALPHA = 0.22;
+const BANGS_SHADOW_RGB: readonly [number, number, number] = [44 / 255, 30 / 255, 76 / 255];
+const BANGS_SHADOW_ALPHA = 0.17;
 
 export interface EyeOpenLevels {
 	readonly left: number;
 	readonly right: number;
 }
+
+export interface HeadAngleNorm {
+	readonly yawNorm: number;
+	readonly pitchNorm: number;
+}
+
+const DEFAULT_HEAD_ANGLES: HeadAngleNorm = { yawNorm: 0, pitchNorm: 0 };
 
 export interface IrisMaskSampleResult {
 	readonly magentaInside: number;
@@ -124,9 +151,11 @@ export class WebGL2RigRenderer {
 
 	private program: WebGLProgram | null = null;
 	private uCameraLoc: WebGLUniformLocation | null = null;
+	private uPosOffsetLoc: WebGLUniformLocation | null = null;
 	private uTexLoc: WebGLUniformLocation | null = null;
 	private uOpacityLoc: WebGLUniformLocation | null = null;
 	private uRenderModeLoc: WebGLUniformLocation | null = null;
+	private uTintColorLoc: WebGLUniformLocation | null = null;
 
 	private readonly glObjects = new Set<object>();
 	private readonly partGpu = new Map<string, PartGpuResources>();
@@ -364,9 +393,11 @@ export class WebGL2RigRenderer {
 
 		this.program = program;
 		this.uCameraLoc = gl.getUniformLocation(program, 'uCameraTransform');
+		this.uPosOffsetLoc = gl.getUniformLocation(program, 'uPosOffset');
 		this.uTexLoc = gl.getUniformLocation(program, 'uTex');
 		this.uOpacityLoc = gl.getUniformLocation(program, 'uOpacity');
 		this.uRenderModeLoc = gl.getUniformLocation(program, 'uRenderMode');
+		this.uTintColorLoc = gl.getUniformLocation(program, 'uTintColor');
 	}
 
 	private uploadAllParts(
@@ -499,6 +530,10 @@ export class WebGL2RigRenderer {
 		mesh: EvaluatedPartMesh,
 		gpu: PartGpuResources,
 		renderMode: number,
+		opacityOverride?: number,
+		offsetX = 0,
+		offsetY = 0,
+		tintRgb?: readonly [number, number, number],
 	): void {
 		const gl = this.gl;
 		if (!gl) return;
@@ -507,12 +542,39 @@ export class WebGL2RigRenderer {
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.positions);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, gpu.texture);
-		gl.uniform1f(this.uOpacityLoc, mesh.opacity);
+		gl.uniform2f(this.uPosOffsetLoc, offsetX, offsetY);
+		gl.uniform1f(this.uOpacityLoc, opacityOverride ?? mesh.opacity);
 		gl.uniform1i(this.uRenderModeLoc, renderMode);
+		if (tintRgb) {
+			gl.uniform4f(this.uTintColorLoc, tintRgb[0], tintRgb[1], tintRgb[2], 1);
+		}
 		gl.drawElements(gl.TRIANGLES, gpu.indexCount, gl.UNSIGNED_SHORT, 0);
 	}
 
+	private getStencilRef(frame: EvaluatedRigFrame, partId: string): number | undefined {
+		const fromPart = frame.byId.get(partId)?.part.stencilRef;
+		if (fromPart !== undefined) return fromPart;
+		return FALLBACK_STENCIL_REF_BY_MASK_ID[partId];
+	}
+
 	private isEyeClosedForPart(partId: string, eyeOpen: EyeOpenLevels): boolean {
+		// v2 命名: eye_L_* 位于画面左侧 (= 角色右眼 = ParamEyeROpen)
+		if (
+			partId === 'eye_L_sclera' ||
+			partId === 'eye_L_iris' ||
+			partId === 'eye_L_highlights'
+		) {
+			return eyeOpen.right <= EYE_OPEN_SKIP_THRESHOLD;
+		}
+		// v2 命名: eye_R_* 位于画面右侧 (= 角色左眼 = ParamEyeLOpen)
+		if (
+			partId === 'eye_R_sclera' ||
+			partId === 'eye_R_iris' ||
+			partId === 'eye_R_highlights'
+		) {
+			return eyeOpen.left <= EYE_OPEN_SKIP_THRESHOLD;
+		}
+		// 兼容旧单测/v1 命名
 		if (partId === 'eye_left_sclera' || partId === 'eye_left_iris') {
 			return eyeOpen.left <= EYE_OPEN_SKIP_THRESHOLD;
 		}
@@ -522,11 +584,25 @@ export class WebGL2RigRenderer {
 		return false;
 	}
 
+	private isIrisDebugPart(partId: string): boolean {
+		return (
+			partId === 'eye_L_iris' ||
+			partId === 'eye_R_iris' ||
+			partId === 'eye_left_iris' ||
+			partId === 'eye_right_iris'
+		);
+	}
+
+	private isEyeHighlightPart(partId: string): boolean {
+		return partId === 'eye_L_highlights' || partId === 'eye_R_highlights';
+	}
+
 	renderFrame(
 		frame: EvaluatedRigFrame,
 		cameraTransform: CameraTransform2D,
 		eyeOpen: EyeOpenLevels,
 		debugIrisMask: boolean,
+		headAngles: HeadAngleNorm = DEFAULT_HEAD_ANGLES,
 	): void {
 		const gl = this.gl;
 		if (!gl || this.contextLost || this.destroyed || !this.program) return;
@@ -553,15 +629,79 @@ export class WebGL2RigRenderer {
 			cameraTransform.scaleY,
 			cameraTransform.offsetY,
 		);
+		gl.uniform2f(this.uPosOffsetLoc, 0, 0);
 		gl.uniform1i(this.uTexLoc, 0);
+		gl.uniform4f(this.uTintColorLoc, 0, 0, 0, 1);
+
+		const faceMesh = frame.byId.get('face_base');
+		const faceGpu = this.partGpu.get('face_base');
+		const faceStencilRef = this.getStencilRef(frame, 'face_base');
 
 		for (const mesh of frame.parts) {
-			if (!mesh.visible) continue;
+			if (!mesh.visible || mesh.opacity <= 0.002) continue;
 			const pid = mesh.part.id;
 			const gpu = this.partGpu.get(pid);
 			if (!gpu) continue;
 
-			const maskWriteRef = STENCIL_REF_BY_MASK_ID[pid];
+			if (debugIrisMask && this.isEyeHighlightPart(pid)) {
+				continue;
+			}
+
+			// 1. 刘海额头动态阴影 + 刘海本体（写入 Stencil ref=6） + 透眉/透眼二遍轻透渲染
+			if (mesh.part.castBangShadow) {
+				if (!debugIrisMask && faceStencilRef !== undefined) {
+					const bangShadowDx = -headAngles.yawNorm * 3.5;
+					const bangShadowDy = 6.0 - headAngles.pitchNorm * 2.5;
+					gl.enable(gl.STENCIL_TEST);
+					gl.stencilMask(0x00);
+					gl.stencilFunc(gl.EQUAL, faceStencilRef, 0xff);
+					gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+					this.drawPartMesh(
+						mesh,
+						gpu,
+						4,
+						mesh.opacity * BANGS_SHADOW_ALPHA,
+						bangShadowDx,
+						bangShadowDy,
+						BANGS_SHADOW_RGB,
+					);
+					gl.disable(gl.STENCIL_TEST);
+				}
+
+				if (!debugIrisMask) {
+					gl.enable(gl.STENCIL_TEST);
+					gl.stencilMask(0xff);
+					gl.stencilFunc(gl.ALWAYS, STENCIL_REF_BANGS, 0xff);
+					gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+					this.drawPartMesh(mesh, gpu, 1);
+					gl.stencilMask(0x00);
+
+					// 透眉/透眼仅在被刘海覆盖的区域内轻透渲染，露在刘海之外的部分保持原画清晰
+					gl.stencilFunc(gl.EQUAL, STENCIL_REF_BANGS, 0xff);
+					gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+					for (const overMesh of frame.parts) {
+						const overAlpha = overMesh.part.overBangsAlpha;
+						if (
+							overAlpha === undefined ||
+							overAlpha <= 0 ||
+							!overMesh.visible ||
+							overMesh.opacity <= 0.002
+						) {
+							continue;
+						}
+						const overGpu = this.partGpu.get(overMesh.part.id);
+						if (!overGpu) continue;
+						this.drawPartMesh(overMesh, overGpu, 0, overMesh.opacity * overAlpha);
+					}
+					gl.disable(gl.STENCIL_TEST);
+				} else {
+					this.drawPartMesh(mesh, gpu, 0);
+				}
+				continue;
+			}
+
+			// 2. Stencil 写入部件（eye_L/R_sclera, mouth_cavity, face_base, neck）
+			const maskWriteRef = this.getStencilRef(frame, pid);
 			if (maskWriteRef !== undefined) {
 				if (this.isEyeClosedForPart(pid, eyeOpen)) {
 					continue;
@@ -572,23 +712,42 @@ export class WebGL2RigRenderer {
 				gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
 				this.drawPartMesh(mesh, gpu, 1);
 				gl.stencilMask(0x00);
+
+				// neck 绘完后紧接在 neck Stencil 区域内投射动态下颌颈影
+				if (pid === 'neck' && !debugIrisMask && faceMesh && faceMesh.visible && faceGpu) {
+					const chinDx = headAngles.yawNorm * 3.5;
+					const chinDy = 9.0 - headAngles.pitchNorm * 4.0;
+					gl.stencilFunc(gl.EQUAL, maskWriteRef, 0xff);
+					gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+					this.drawPartMesh(
+						faceMesh,
+						faceGpu,
+						4,
+						faceMesh.opacity * CHIN_SHADOW_ALPHA,
+						chinDx,
+						chinDy,
+						CHIN_SHADOW_RGB,
+					);
+				}
+
 				gl.disable(gl.STENCIL_TEST);
 				continue;
 			}
 
+			// 3. Stencil 裁剪部件（iris, highlights, mouth_tongue, mouth_teeth）
 			const clipMaskBy = mesh.part.clipMaskBy;
 			if (clipMaskBy !== undefined) {
 				if (this.isEyeClosedForPart(pid, eyeOpen)) {
 					continue;
 				}
-				const maskReadRef = STENCIL_REF_BY_MASK_ID[clipMaskBy];
+				const maskReadRef = this.getStencilRef(frame, clipMaskBy);
 				if (maskReadRef !== undefined) {
 					gl.enable(gl.STENCIL_TEST);
 					gl.stencilMask(0x00);
 					gl.stencilFunc(gl.EQUAL, maskReadRef, 0xff);
 					gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
 				}
-				if (debugIrisMask) {
+				if (debugIrisMask && this.isIrisDebugPart(pid)) {
 					gl.disable(gl.BLEND);
 					this.drawPartMesh(mesh, gpu, 2);
 					gl.enable(gl.BLEND);
@@ -602,6 +761,7 @@ export class WebGL2RigRenderer {
 			this.drawPartMesh(mesh, gpu, 0);
 		}
 
+		gl.uniform2f(this.uPosOffsetLoc, 0, 0);
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
@@ -637,13 +797,18 @@ export class WebGL2RigRenderer {
 			cameraTransform.scaleY,
 			cameraTransform.offsetY,
 		);
+		gl.uniform2f(this.uPosOffsetLoc, 0, 0);
 		gl.uniform1i(this.uTexLoc, 0);
 
-		for (const scleraId of ['eye_left_sclera', 'eye_right_sclera']) {
+		const scleraIds = frame.byId.has('eye_L_sclera')
+			? (['eye_L_sclera', 'eye_R_sclera'] as const)
+			: (['eye_left_sclera', 'eye_right_sclera'] as const);
+
+		for (const scleraId of scleraIds) {
 			if (this.isEyeClosedForPart(scleraId, eyeOpen)) continue;
 			const mesh = frame.byId.get(scleraId);
 			const gpu = this.partGpu.get(scleraId);
-			if (!mesh || !mesh.visible || !gpu) continue;
+			if (!mesh || !mesh.visible || mesh.opacity <= 0.002 || !gpu) continue;
 			this.drawPartMesh(mesh, gpu, 3);
 		}
 

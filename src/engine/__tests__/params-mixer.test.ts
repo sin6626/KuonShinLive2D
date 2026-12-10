@@ -45,15 +45,15 @@ describe('ParamsMixer & ShowcaseChoreographer', () => {
 		const startled = mixer.getCurrentParams();
 		expect(startled.ParamAngleY).toBeCloseTo(4.0, 2);
 		expect(startled.ParamEyeStarScale).toBeCloseTo(1.45, 2);
-		expect(startled.ParamMouthOpenY).toBeCloseTo(0.42, 2);
+		expect(startled.ParamMouthOpenY).toBeCloseTo(0.45, 2);
 
 		mixer.setExpression('sleepy');
 		for (let i = 0; i < 12; i += 1) {
 			mixer.step(0.05, 700 + i * 50);
 		}
 		const sleepy = mixer.getCurrentParams();
-		expect(sleepy.ParamEyeLOpen).toBeCloseTo(0.46, 2);
-		expect(sleepy.ParamEyeROpen).toBeCloseTo(0.46, 2);
+		expect(sleepy.ParamEyeLOpen).toBeCloseTo(0.48, 2);
+		expect(sleepy.ParamEyeROpen).toBeCloseTo(0.48, 2);
 
 		mixer.setParam('ParamAngleX', 18.5);
 		mixer.setParam('ParamMouthOpenY', 0.9);
@@ -232,8 +232,8 @@ describe('ParamsMixer & ShowcaseChoreographer', () => {
 		}
 		const beforeX = mixer.getCurrentParams().ParamAngleX;
 		const beforeY = mixer.getCurrentParams().ParamAngleY;
-		expect(beforeX).toBeGreaterThan(18);
-		expect(beforeY).toBeGreaterThan(14);
+		expect(beforeX).toBeGreaterThan(16);
+		expect(beforeY).toBeGreaterThan(12);
 
 		mixer.enterCameraMode();
 		const firstFrame = mixer.step(0.016, 1016, { active: false, faceDetected: false, params: {} }).params;

@@ -12,21 +12,31 @@ function loadRealRigRaw(): Record<string, unknown> {
 }
 
 describe('validateRigManifest', () => {
-	it('accepts the real assets/rig/shin.rig.json without errors', () => {
+	it('accepts the real v2 42-part assets/rig/shin.rig.json without errors', () => {
 		const raw = loadRealRigRaw();
 		const result = validateRigManifest(raw);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 
-		expect(result.manifest.meta.id).toBe('kuon-shin-v1');
-		expect(result.manifest.parts).toHaveLength(25);
-		expect(result.manifest.physicsChains).toHaveLength(7);
+		expect(result.manifest.meta.id).toBe('kuon-shin-v2');
+		expect(result.manifest.meta.version).toBe(2);
+		expect(result.manifest.parts).toHaveLength(42);
+		expect(result.manifest.physicsChains).toHaveLength(11);
 		expect(result.manifest.hitAreas).toHaveLength(3);
 		expect(result.manifest.expressions).toHaveLength(5);
 
-		const leftIris = result.manifest.parts.find((p) => p.id === 'eye_left_iris');
+		const leftIris = result.manifest.parts.find((p) => p.id === 'eye_L_iris');
 		expect(leftIris?.eyeCloseCurve).toBeUndefined();
-		expect(leftIris?.clipMaskBy).toBe('eye_left_sclera');
+		expect(leftIris?.clipMaskBy).toBe('eye_L_sclera');
+
+		const tongue = result.manifest.parts.find((p) => p.id === 'mouth_tongue');
+		expect(tongue?.clipMaskBy).toBe('mouth_cavity');
+
+		const bangs = result.manifest.parts.find((p) => p.id === 'hair_bangs');
+		expect(bangs?.castBangShadow).toBe(true);
+
+		const browL = result.manifest.parts.find((p) => p.id === 'brow_L');
+		expect(browL?.overBangsAlpha).toBeGreaterThan(0);
 	});
 
 	it('allows unknown optional keys on meta and parts', () => {
@@ -36,7 +46,7 @@ describe('validateRigManifest', () => {
 		const firstPart = parts[0];
 		expect(firstPart).toBeDefined();
 		if (firstPart) {
-			firstPart.customTag = 'stage3-test';
+			firstPart.customTag = 'v2-stage-test';
 		}
 
 		const result = validateRigManifest(raw);
@@ -67,7 +77,9 @@ describe('validateRigManifest', () => {
 		const result = validateRigManifest(raw);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
-		expect(result.errors.some((e) => e.includes('unsupported deformer type "freeformWarp"'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('unsupported deformer type "freeformWarp"'))).toBe(
+			true,
+		);
 	});
 
 	it('rejects duplicate part id', () => {
@@ -102,8 +114,8 @@ describe('validateRigManifest', () => {
 	it('rejects dangling clipMaskBy and invalid zIndex order', () => {
 		const raw = loadRealRigRaw();
 		const parts = raw.parts as Record<string, unknown>[];
-		const leftIris = parts.find((p) => p.id === 'eye_left_iris');
-		const rightIris = parts.find((p) => p.id === 'eye_right_iris');
+		const leftIris = parts.find((p) => p.id === 'eye_L_iris');
+		const rightIris = parts.find((p) => p.id === 'eye_R_iris');
 		if (leftIris) leftIris.clipMaskBy = 'non_existent_mask';
 		if (rightIris) rightIris.clipMaskBy = 'glasses';
 
@@ -114,19 +126,23 @@ describe('validateRigManifest', () => {
 		expect(result.errors.some((e) => e.includes('zIndex'))).toBe(true);
 	});
 
-	it('rejects squashToCurve missing eyeCloseCurve or missing curveRef target', () => {
+	it('rejects squashToCurve missing eyeCloseCurve or invalid v2 rendering/physics fields', () => {
 		const raw = loadRealRigRaw();
 		const parts = raw.parts as Record<string, unknown>[];
-		const leftSclera = parts.find((p) => p.id === 'eye_left_sclera');
-		const mouth = parts.find((p) => p.id === 'mouth');
+		const leftSclera = parts.find((p) => p.id === 'eye_L_sclera');
+		const browL = parts.find((p) => p.id === 'brow_L');
 		if (leftSclera) delete leftSclera.eyeCloseCurve;
-		if (mouth) delete mouth.closeCurve;
+		if (browL) browL.overBangsAlpha = 1.5;
+
+		const chains = raw.physicsChains as Record<string, unknown>[];
+		if (chains[0]) chains[0].segments = 9;
 
 		const result = validateRigManifest(raw);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		expect(result.errors.some((e) => e.includes('eyeCloseCurve'))).toBe(true);
-		expect(result.errors.some((e) => e.includes('closeCurve'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('overBangsAlpha'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('segments'))).toBe(true);
 	});
 
 	it('rejects physicsBend referencing unknown physicsChain', () => {
@@ -151,17 +167,17 @@ describe('validateRigManifest', () => {
 	it('rejects part count below 20, missing required independent part, and unknown parentId', () => {
 		const raw = loadRealRigRaw();
 		const parts = raw.parts as Record<string, unknown>[];
-		raw.parts = parts.filter(
-			(p) => !['neck', 'brow_left', 'brow_right', 'hairclip_moon', 'ahoge', 'glasses'].includes(String(p.id)),
-		);
+		raw.parts = parts.slice(0, 18).filter((p) => String(p.id) !== 'neck');
 		const first = (raw.parts as Record<string, unknown>[])[0];
 		if (first) first.parentId = 'ghost_node';
 
 		const result = validateRigManifest(raw);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
-		expect(result.errors.some((e) => e.includes('outside [20, 26]'))).toBe(true);
-		expect(result.errors.some((e) => e.includes('required independent part missing: "neck"'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('outside [20, 64]'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('required independent part missing: "neck"'))).toBe(
+			true,
+		);
 		expect(result.errors.some((e) => e.includes('unknown node "ghost_node"'))).toBe(true);
 	});
 
@@ -178,7 +194,9 @@ describe('validateRigManifest', () => {
 		const result = validateRigManifest(raw);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
-		expect(result.errors.some((e) => e.includes('required expression missing: "curious"'))).toBe(true);
+		expect(result.errors.some((e) => e.includes('required expression missing: "curious"'))).toBe(
+			true,
+		);
 		expect(result.errors.some((e) => e.includes('transitionMs'))).toBe(true);
 	});
 });

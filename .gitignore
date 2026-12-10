@@ -9,4 +9,8 @@ __pycache__/
 # sin-workflow / sweep / benchmark 临时大体积证据与压测产物（绝不入库）
 .workflow/sweep/
 .workflow/benchmark/
+.workflow/v2-engine-proof/
 assets/raw-generations/
+assets/v2-head-proto/
+assets/v2-full/
+assets/v3-native/

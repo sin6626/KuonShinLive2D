@@ -135,8 +135,10 @@ export class ParamsMixer {
 
 	private pointerTargetX = 0;
 	private pointerTargetY = 0;
-	private pointerCurrentX = 0;
-	private pointerCurrentY = 0;
+	private pointerHeadX = 0;
+	private pointerHeadY = 0;
+	private pointerEyeX = 0;
+	private pointerEyeY = 0;
 	private pointerLeftAtMs: number | null = null;
 
 	private reactions: ActiveReaction[] = [];
@@ -399,6 +401,8 @@ export class ParamsMixer {
 	triggerHitReaction(areaId: string): void {
 		if (areaId === 'ahoge') {
 			this.pendingImpulses.push({ chainId: 'ahoge', impulseDegPerSec: 260 });
+			this.pendingImpulses.push({ chainId: 'eye_jelly_L', impulseDegPerSec: 90 });
+			this.pendingImpulses.push({ chainId: 'eye_jelly_R', impulseDegPerSec: 90 });
 			if (this.inputMode !== 'camera') {
 				this.reactions.push({ kind: 'ahoge', elapsedSec: 0, durationSec: 0.45 });
 			}
@@ -407,6 +411,8 @@ export class ParamsMixer {
 		if (areaId === 'face') {
 			this.pendingImpulses.push({ chainId: 'hair_bangs', impulseDegPerSec: 95 });
 			this.pendingImpulses.push({ chainId: 'ahoge', impulseDegPerSec: 110 });
+			this.pendingImpulses.push({ chainId: 'eye_jelly_L', impulseDegPerSec: 140 });
+			this.pendingImpulses.push({ chainId: 'eye_jelly_R', impulseDegPerSec: 140 });
 			if (this.inputMode !== 'camera') {
 				this.reactions.push({ kind: 'face', elapsedSec: 0, durationSec: 0.36 });
 			}
@@ -414,9 +420,10 @@ export class ParamsMixer {
 		}
 		if (areaId === 'badge_torso') {
 			this.pendingImpulses.push({ chainId: 'badge_star', impulseDegPerSec: 240 });
-			this.pendingImpulses.push({ chainId: 'skirt', impulseDegPerSec: 115 });
-			this.pendingImpulses.push({ chainId: 'hair_side_left', impulseDegPerSec: 75 });
-			this.pendingImpulses.push({ chainId: 'hair_side_right', impulseDegPerSec: 75 });
+			this.pendingImpulses.push({ chainId: 'skirt_pleated', impulseDegPerSec: 115 });
+			this.pendingImpulses.push({ chainId: 'hair_side_L', impulseDegPerSec: 75 });
+			this.pendingImpulses.push({ chainId: 'hair_side_R', impulseDegPerSec: 75 });
+			this.pendingImpulses.push({ chainId: 'hair_back', impulseDegPerSec: 60 });
 			if (this.inputMode !== 'camera') {
 				this.reactions.push({ kind: 'badge_torso', elapsedSec: 0, durationSec: 0.35 });
 			}
@@ -569,17 +576,19 @@ export class ParamsMixer {
 				this.pointerTargetX = 0;
 				this.pointerTargetY = 0;
 			}
-			this.pointerCurrentX = expLerp(this.pointerCurrentX, this.pointerTargetX, 10, safeDt);
-			this.pointerCurrentY = expLerp(this.pointerCurrentY, this.pointerTargetY, 10, safeDt);
+			this.pointerEyeX = expLerp(this.pointerEyeX, this.pointerTargetX, 14, safeDt);
+			this.pointerEyeY = expLerp(this.pointerEyeY, this.pointerTargetY, 14, safeDt);
+			this.pointerHeadX = expLerp(this.pointerHeadX, this.pointerTargetX, 8.5, safeDt);
+			this.pointerHeadY = expLerp(this.pointerHeadY, this.pointerTargetY, 8.5, safeDt);
 
-			primaryInput.ParamAngleX = this.pointerCurrentX * 22;
-			primaryInput.ParamAngleY = this.pointerCurrentY * 18;
-			primaryInput.ParamAngleZ = this.pointerCurrentX * -4;
-			primaryInput.ParamBodyAngleX = this.pointerCurrentX * 5.5;
-			primaryInput.ParamBodyAngleY = this.pointerCurrentY * 3.0;
-			primaryInput.ParamBodyAngleZ = this.pointerCurrentX * 2.5;
-			primaryInput.ParamEyeBallX = this.pointerCurrentX * 0.85;
-			primaryInput.ParamEyeBallY = this.pointerCurrentY * 0.75;
+			primaryInput.ParamAngleX = this.pointerHeadX * 20;
+			primaryInput.ParamAngleY = this.pointerHeadY * 16;
+			primaryInput.ParamAngleZ = this.pointerHeadX * -4;
+			primaryInput.ParamBodyAngleX = this.pointerHeadX * 5.5;
+			primaryInput.ParamBodyAngleY = this.pointerHeadY * 3.0;
+			primaryInput.ParamBodyAngleZ = this.pointerHeadX * 2.5;
+			primaryInput.ParamEyeBallX = this.pointerEyeX * 0.72;
+			primaryInput.ParamEyeBallY = this.pointerEyeY * 0.65;
 
 			const t = this.idleElapsedSec;
 			idleOffset.ParamAngleX = Math.sin(t * 0.75) * 1.6;

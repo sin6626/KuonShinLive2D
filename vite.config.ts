@@ -5,10 +5,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-const PART_URL_RE = /^\/assets\/parts\/([a-z0-9_]+\.png)$/;
+const PART_URL_RE = /^\/assets\/parts-v2\/([A-Za-z0-9_]+\.png)$/;
 const RIG_URL_RE = /^\/assets\/rig\/(shin\.rig\.json)$/;
 const WASM_URL_RE = /^\/mediapipe\/wasm\/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)$/;
-const PART_FILE_RE = /^[a-z0-9_]+\.png$/;
+const PART_FILE_RE = /^[A-Za-z0-9_]+\.png$/;
 
 function getWasmContentType(filename: string): string {
 	if (filename.endsWith('.wasm')) return 'application/wasm';
@@ -79,7 +79,7 @@ function kuonShinStaticAssetsPlugin(): Plugin {
 			outDir = config.build.outDir;
 		},
 		configureServer(server) {
-			const partsDir = path.join(rootDir, 'assets/parts');
+			const partsDir = path.join(rootDir, 'assets/parts-v2');
 			const rigDir = path.join(rootDir, 'assets/rig');
 			const wasmDir = path.join(
 				rootDir,
@@ -122,8 +122,8 @@ function kuonShinStaticAssetsPlugin(): Plugin {
 		closeBundle() {
 			const absOut = path.resolve(rootDir, outDir);
 			copyDirFiles(
-				path.join(rootDir, 'assets/parts'),
-				path.join(absOut, 'assets/parts'),
+				path.join(rootDir, 'assets/parts-v2'),
+				path.join(absOut, 'assets/parts-v2'),
 				(name) => PART_FILE_RE.test(name),
 			);
 

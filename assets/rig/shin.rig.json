@@ -1,84 +1,85 @@
 {
   "meta": {
-    "id": "kuon-shin-v1",
-    "version": 1,
+    "id": "kuon-shin-v2",
+    "version": 2,
     "canvasWidth": 1088,
     "canvasHeight": 1632,
-    "maxYawDeg": 18,
-    "maxPitchDeg": 12,
-    "bodyMaxYawDeg": 8,
-    "bodyMaxPitchDeg": 6,
-    "registrationRef": "assets/rig/master-registration.json"
+    "maxYawDeg": 30,
+    "maxPitchDeg": 30,
+    "bodyMaxYawDeg": 10,
+    "bodyMaxPitchDeg": 10,
+    "registrationRef": "assets/v3-native/parts-index.json"
   },
   "cameras": {
     "bust": {
-      "centerX": 544.0,
-      "centerY": 420.0,
-      "visibleHeight": 760.0
+      "centerX": 544,
+      "centerY": 420,
+      "visibleHeight": 760
     },
     "full": {
-      "centerX": 544.0,
-      "centerY": 816.0,
-      "visibleHeight": 1680.0
+      "centerX": 544,
+      "centerY": 816,
+      "visibleHeight": 1680
     }
   },
   "parts": [
     {
       "id": "hair_back",
-      "texture": "assets/parts/hair_back.png",
-      "zIndex": 1,
+      "texture": "assets/parts-v2/hair_back.png",
+      "zIndex": 0,
       "parentId": "head_root",
       "bounds": {
-        "x": 378.2452,
-        "y": 121.1168,
-        "width": 327.2256,
-        "height": 300.656
+        "x": 373.476,
+        "y": 118.284,
+        "width": 337.148,
+        "height": 301.613
       },
-      "textureScale": 2.860412,
+      "textureScale": 2.147425,
       "pivot": {
-        "x": 541.858,
-        "y": 157.196
+        "x": 546.0,
+        "y": 202.736
       },
       "meshGrid": {
-        "cols": 12,
+        "cols": 16,
         "rows": 14
       },
-      "depth": -0.35,
+      "depth": -0.34,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": -0.35,
-          "cylinderSquash": 0.18
+          "depth": -0.34,
+          "cylinderSquash": 0.16,
+          "source": "head"
         },
         {
           "type": "physicsBend",
           "chainId": "hair_back",
           "uvAxis": "v",
-          "maxShiftPx": 26.0
+          "maxShiftPx": 24.0
         }
       ]
     },
     {
       "id": "legs_shoes",
-      "texture": "assets/parts/legs_shoes.png",
-      "zIndex": 2,
+      "texture": "assets/parts-v2/legs_shoes.png",
+      "zIndex": 1,
       "parentId": "root",
       "bounds": {
-        "x": 409.0,
-        "y": 882.0,
-        "width": 269.0,
-        "height": 681.0
+        "x": 409.962,
+        "y": 893.808,
+        "width": 266.115,
+        "height": 664.307
       },
-      "textureScale": 1.0,
+      "textureScale": 1.529414,
       "pivot": {
-        "x": 543.5,
-        "y": 1535.76
+        "x": 543.019,
+        "y": 946.953
       },
       "meshGrid": {
-        "cols": 6,
-        "rows": 8
+        "cols": 8,
+        "rows": 12
       },
       "depth": -0.05,
       "defaultVisible": true,
@@ -87,228 +88,407 @@
         {
           "type": "translate",
           "param": "ParamBodyAngleX",
-          "x": 0.35,
+          "x": 0.45,
           "y": 0.0
+        },
+        {
+          "type": "translate",
+          "param": "ParamBreath",
+          "x": 0.0,
+          "y": -0.6
         }
       ]
     },
     {
-      "id": "skirt",
-      "texture": "assets/parts/skirt.png",
-      "zIndex": 3,
+      "id": "skirt_pleated",
+      "texture": "assets/parts-v2/skirt_pleated.png",
+      "zIndex": 2,
       "parentId": "torso",
       "bounds": {
-        "x": 357.0,
-        "y": 738.0,
-        "width": 371.0,
-        "height": 204.0
+        "x": 357.654,
+        "y": 637.5,
+        "width": 370.731,
+        "height": 302.077
       },
-      "textureScale": 1.0,
+      "textureScale": 1.529411,
       "pivot": {
-        "x": 542.5,
-        "y": 762.48
+        "x": 543.019,
+        "y": 661.666
       },
       "meshGrid": {
-        "cols": 10,
-        "rows": 8
+        "cols": 16,
+        "rows": 14
       },
-      "depth": 0.05,
+      "depth": 0.04,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.08,
-          "cylinderSquash": 0.12,
+          "depth": 0.06,
+          "cylinderSquash": 0.08,
           "source": "body"
         },
         {
           "type": "physicsBend",
-          "chainId": "skirt",
+          "chainId": "skirt_pleated",
           "uvAxis": "v",
           "maxShiftPx": 18.0
         }
       ]
     },
     {
-      "id": "arm_left",
-      "texture": "assets/parts/arm_left.png",
-      "zIndex": 4,
+      "id": "arm_L",
+      "texture": "assets/parts-v2/arm_L.png",
+      "zIndex": 3,
       "parentId": "torso",
       "bounds": {
-        "x": 598.0,
-        "y": 409.0,
-        "width": 306.0,
-        "height": 490.0
+        "x": 183.731,
+        "y": 404.077,
+        "width": 279.192,
+        "height": 493.654
       },
-      "textureScale": 1.0,
+      "textureScale": 1.529413,
       "pivot": {
-        "x": 640.84,
-        "y": 458.0
+        "x": 412.668,
+        "y": 448.506
       },
       "meshGrid": {
-        "cols": 6,
-        "rows": 10
+        "cols": 10,
+        "rows": 14
       },
-      "depth": 0.02,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "rotate",
-          "param": "ParamBodyAngleZ",
-          "degPerUnit": 0.45
-        },
-        {
-          "type": "rotate",
-          "param": "ParamBreath",
-          "degPerUnit": -1.8
-        }
-      ]
-    },
-    {
-      "id": "arm_right",
-      "texture": "assets/parts/arm_right.png",
-      "zIndex": 5,
-      "parentId": "torso",
-      "bounds": {
-        "x": 183.0,
-        "y": 407.0,
-        "width": 307.0,
-        "height": 491.0
-      },
-      "textureScale": 1.0,
-      "pivot": {
-        "x": 447.02,
-        "y": 456.1
-      },
-      "meshGrid": {
-        "cols": 6,
-        "rows": 10
-      },
-      "depth": 0.02,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "rotate",
-          "param": "ParamBodyAngleZ",
-          "degPerUnit": 0.45
-        },
-        {
-          "type": "rotate",
-          "param": "ParamBreath",
-          "degPerUnit": 1.8
-        }
-      ]
-    },
-    {
-      "id": "neck",
-      "texture": "assets/parts/neck.png",
-      "zIndex": 6,
-      "parentId": "torso",
-      "bounds": {
-        "x": 512.0,
-        "y": 325.0,
-        "width": 68.0,
-        "height": 108.0
-      },
-      "textureScale": 1.0,
-      "pivot": {
-        "x": 546.0,
-        "y": 416.8
-      },
-      "meshGrid": {
-        "cols": 6,
-        "rows": 6
-      },
-      "depth": 0.06,
+      "depth": -0.02,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "translate",
-          "param": "ParamAngleX",
-          "x": 0.08,
-          "y": 0.0
+          "param": "ParamBreath",
+          "x": -0.8,
+          "y": -2.0
         },
         {
           "type": "rotate",
-          "param": "ParamAngleZ",
-          "degPerUnit": 0.18
+          "param": "ParamBreath",
+          "degPerUnit": -1.4
+        },
+        {
+          "type": "rotate",
+          "param": "ParamBodyAngleZ",
+          "degPerUnit": 0.35
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": -0.04,
+          "cylinderSquash": 0.1,
+          "source": "body"
+        },
+        {
+          "type": "physicsBend",
+          "chainId": "arm_L",
+          "uvAxis": "v",
+          "maxShiftPx": 12.0
+        }
+      ]
+    },
+    {
+      "id": "arm_R",
+      "texture": "assets/parts-v2/arm_R.png",
+      "zIndex": 4,
+      "parentId": "torso",
+      "bounds": {
+        "x": 625.731,
+        "y": 404.077,
+        "width": 277.231,
+        "height": 493.654
+      },
+      "textureScale": 1.52941,
+      "pivot": {
+        "x": 675.633,
+        "y": 448.506
+      },
+      "meshGrid": {
+        "cols": 10,
+        "rows": 14
+      },
+      "depth": -0.02,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamBreath",
+          "x": 0.8,
+          "y": -2.0
+        },
+        {
+          "type": "rotate",
+          "param": "ParamBreath",
+          "degPerUnit": 1.4
+        },
+        {
+          "type": "rotate",
+          "param": "ParamBodyAngleZ",
+          "degPerUnit": 0.35
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": -0.04,
+          "cylinderSquash": 0.1,
+          "source": "body"
+        },
+        {
+          "type": "physicsBend",
+          "chainId": "arm_R",
+          "uvAxis": "v",
+          "maxShiftPx": 12.0
+        }
+      ]
+    },
+    {
+      "id": "headphones_band_back",
+      "texture": "assets/parts-v2/headphones_band_back.png",
+      "zIndex": 5,
+      "parentId": "torso",
+      "bounds": {
+        "x": 471.945,
+        "y": 359.746,
+        "width": 149.201,
+        "height": 51.803
+      },
+      "textureScale": 4.67155,
+      "pivot": {
+        "x": 546.545,
+        "y": 385.647
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": -0.04,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamBreath",
+          "x": 0.0,
+          "y": -0.9
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.08,
+          "cylinderSquash": 0.08,
+          "source": "body"
         }
       ]
     },
     {
       "id": "torso",
-      "texture": "assets/parts/torso.png",
-      "zIndex": 7,
+      "texture": "assets/parts-v2/torso.png",
+      "zIndex": 6,
       "parentId": "root",
       "bounds": {
-        "x": 363.0,
-        "y": 351.0,
-        "width": 359.0,
-        "height": 522.0
+        "x": 364.846,
+        "y": 366.808,
+        "width": 355.692,
+        "height": 504.115
       },
-      "textureScale": 1.0,
+      "textureScale": 1.529413,
       "pivot": {
-        "x": 542.5,
-        "y": 779.04
+        "x": 544.0,
+        "y": 800.347
       },
       "meshGrid": {
-        "cols": 10,
-        "rows": 12
+        "cols": 16,
+        "rows": 24
       },
-      "depth": 0.1,
+      "depth": 0.05,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamBreath",
+          "x": 0.0,
+          "y": -3.2
+        },
+        {
+          "type": "scale",
+          "param": "ParamBreath",
+          "x": 0.012,
+          "y": 0.016,
+          "base": 0.0
+        },
+        {
+          "type": "rotate",
+          "param": "ParamBodyAngleZ",
+          "degPerUnit": 0.85
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.08,
+          "cylinderSquash": 0.12,
+          "source": "body"
+        }
+      ]
+    },
+    {
+      "id": "neck",
+      "texture": "assets/parts-v2/neck.png",
+      "zIndex": 7,
+      "parentId": "torso",
+      "bounds": {
+        "x": 493.565,
+        "y": 334.486,
+        "width": 107.459,
+        "height": 115.166
+      },
+      "textureScale": 4.671549,
+      "pivot": {
+        "x": 548.0,
+        "y": 428.922
+      },
+      "meshGrid": {
+        "cols": 12,
+        "rows": 16
+      },
+      "depth": 0.02,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "rotate",
+          "param": "ParamAngleZ",
+          "degPerUnit": 0.18
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.02,
+          "cylinderSquash": 0.08,
+          "source": "head"
+        }
+      ],
+      "stencilRef": 5
+    },
+    {
+      "id": "ear_L",
+      "texture": "assets/parts-v2/ear_L.png",
+      "zIndex": 8,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 459.315,
+        "y": 282.041,
+        "width": 35.963,
+        "height": 48.378
+      },
+      "textureScale": 4.671468,
+      "pivot": {
+        "x": 487.366,
+        "y": 306.23
+      },
+      "meshGrid": {
+        "cols": 4,
+        "rows": 4
+      },
+      "depth": -0.22,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": -0.22,
+          "cylinderSquash": 0.18,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "ear_R",
+      "texture": "assets/parts-v2/ear_R.png",
+      "zIndex": 9,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 601.452,
+        "y": 280.757,
+        "width": 35.748,
+        "height": 49.02
+      },
+      "textureScale": 4.67159,
+      "pivot": {
+        "x": 609.317,
+        "y": 305.267
+      },
+      "meshGrid": {
+        "cols": 4,
+        "rows": 4
+      },
+      "depth": -0.22,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": -0.22,
+          "cylinderSquash": 0.18,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "face_base",
+      "texture": "assets/parts-v2/face_base.png",
+      "zIndex": 10,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 466.593,
+        "y": 154.247,
+        "width": 163.329,
+        "height": 214.061
+      },
+      "textureScale": 2.614355,
+      "pivot": {
+        "x": 548.0,
+        "y": 338.339
+      },
+      "meshGrid": {
+        "cols": 14,
+        "rows": 14
+      },
+      "depth": 0.14,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
           "depth": 0.14,
-          "cylinderSquash": 0.16,
-          "source": "body"
-        },
-        {
-          "type": "rotate",
-          "param": "ParamBodyAngleZ",
-          "degPerUnit": 0.55
-        },
-        {
-          "type": "scale",
-          "param": "ParamBreath",
-          "x": 0.012,
-          "y": 0.016
-        },
-        {
-          "type": "translate",
-          "param": "ParamBreath",
-          "x": 0.0,
-          "y": -3.2
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
-      ]
+      ],
+      "stencilRef": 4
     },
     {
       "id": "badge_star",
-      "texture": "assets/parts/badge_star.png",
-      "zIndex": 8,
+      "texture": "assets/parts-v2/badge_star.png",
+      "zIndex": 11,
       "parentId": "torso",
       "bounds": {
-        "x": 499.0,
-        "y": 426.0,
-        "width": 95.0,
-        "height": 265.0
+        "x": 494.308,
+        "y": 383.808,
+        "width": 105.269,
+        "height": 300.769
       },
-      "textureScale": 1.0,
+      "textureScale": 1.529415,
       "pivot": {
-        "x": 546.5,
-        "y": 439.25
+        "x": 546.942,
+        "y": 407.87
       },
       "meshGrid": {
         "cols": 6,
-        "rows": 10
+        "rows": 12
       },
-      "depth": 0.2,
+      "depth": 0.22,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
@@ -327,694 +507,988 @@
       ]
     },
     {
-      "id": "neck_headphones",
-      "texture": "assets/parts/neck_headphones.png",
-      "zIndex": 9,
+      "id": "headphones_cups_front",
+      "texture": "assets/parts-v2/headphones_cups_front.png",
+      "zIndex": 12,
       "parentId": "torso",
       "bounds": {
-        "x": 470.8892,
-        "y": 360.2432,
-        "width": 154.8728,
-        "height": 100.6848
+        "x": 471.945,
+        "y": 394.424,
+        "width": 149.201,
+        "height": 62.934
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.67155,
       "pivot": {
-        "x": 548.326,
-        "y": 410.586
+        "x": 546.545,
+        "y": 419.598
       },
       "meshGrid": {
         "cols": 8,
-        "rows": 6
+        "rows": 4
+      },
+      "depth": 0.2,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamBreath",
+          "x": 0.0,
+          "y": -1.1
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.18,
+          "cylinderSquash": 0.1,
+          "source": "body"
+        }
+      ]
+    },
+    {
+      "id": "eye_L_sclera",
+      "texture": "assets/parts-v2/eye_L_sclera.png",
+      "zIndex": 13,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 486.501,
+        "y": 279.259,
+        "width": 42.598,
+        "height": 25.259
+      },
+      "textureScale": 4.671581,
+      "pivot": {
+        "x": 507.8,
+        "y": 291.889
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
       },
       "depth": 0.24,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
-          "type": "yawPitchParallax",
-          "depth": 0.24,
-          "cylinderSquash": 0.12,
-          "source": "body"
-        },
-        {
-          "type": "translate",
-          "param": "ParamBreath",
-          "x": 0.0,
-          "y": -2.6
-        }
-      ]
-    },
-    {
-      "id": "face_base",
-      "texture": "assets/parts/face_base.png",
-      "zIndex": 10,
-      "parentId": "head_root",
-      "bounds": {
-        "x": 453.4092,
-        "y": 164.1176,
-        "width": 184.9384,
-        "height": 204.8656
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 545.878,
-        "y": 338.253
-      },
-      "meshGrid": {
-        "cols": 14,
-        "rows": 14
-      },
-      "depth": 0.12,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.12,
-          "cylinderSquash": 0.24
-        }
-      ]
-    },
-    {
-      "id": "eye_left_sclera",
-      "texture": "assets/parts/eye_left_sclera.png",
-      "zIndex": 11,
-      "parentId": "face_base",
-      "bounds": {
-        "x": 565.2812,
-        "y": 278.0872,
-        "width": 44.0496,
-        "height": 26.9192
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 587.306,
-        "y": 291.547
-      },
-      "meshGrid": {
-        "cols": 8,
-        "rows": 8
-      },
-      "depth": 0.26,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.26,
-          "cylinderSquash": 0.26
-        },
-        {
-          "type": "squashToCurve",
-          "param": "ParamEyeLOpen",
-          "invert": true
-        },
-        {
-          "type": "bendCurve",
-          "param": "ParamEyeLSmile",
-          "amplitudePx": -6.0
-        }
-      ],
-      "eyeCloseCurve": [
-        [
-          567.379,
-          292.405
-        ],
-        [
-          577.168,
-          296.007
-        ],
-        [
-          586.956,
-          296.328
-        ],
-        [
-          597.095,
-          295.315
-        ],
-        [
-          606.884,
-          289.818
-        ]
-      ]
-    },
-    {
-      "id": "eye_left_iris",
-      "texture": "assets/parts/eye_left_iris.png",
-      "zIndex": 12,
-      "parentId": "face_base",
-      "bounds": {
-        "x": 570.8748,
-        "y": 263.7536,
-        "width": 31.1144,
-        "height": 41.6024
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 586.432,
-        "y": 284.555
-      },
-      "meshGrid": {
-        "cols": 8,
-        "rows": 8
-      },
-      "depth": 0.27,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.27,
-          "cylinderSquash": 0.24
-        },
-        {
-          "type": "translate",
-          "param": "ParamEyeBallX",
-          "x": 11.0,
-          "y": 0.0
-        },
-        {
-          "type": "translate",
-          "param": "ParamEyeBallY",
-          "x": 0.0,
-          "y": -7.5
-        },
-        {
-          "type": "scale",
-          "param": "ParamEyeStarScale",
-          "x": 0.18,
-          "y": 0.18,
-          "base": 1.0
-        }
-      ],
-      "clipMaskBy": "eye_left_sclera"
-    },
-    {
-      "id": "eye_right_sclera",
-      "texture": "assets/parts/eye_right_sclera.png",
-      "zIndex": 13,
-      "parentId": "face_base",
-      "bounds": {
-        "x": 486.9708,
-        "y": 278.0872,
-        "width": 44.0496,
-        "height": 26.9192
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 508.996,
-        "y": 291.547
-      },
-      "meshGrid": {
-        "cols": 8,
-        "rows": 8
-      },
-      "depth": 0.26,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.26,
-          "cylinderSquash": 0.26
-        },
-        {
           "type": "squashToCurve",
           "param": "ParamEyeROpen",
-          "invert": true
+          "invert": true,
+          "minThickness": 0.0
         },
         {
           "type": "bendCurve",
           "param": "ParamEyeRSmile",
-          "amplitudePx": -6.0
+          "amplitudePx": -4.2
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.24,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
       ],
       "eyeCloseCurve": [
         [
-          489.068,
-          289.818
+          486.501,
+          293.42
         ],
         [
-          498.857,
-          295.315
+          497.15,
+          295.52
         ],
         [
-          508.646,
-          296.322
+          507.8,
+          296.12
         ],
         [
-          518.784,
-          296.007
+          518.449,
+          295.52
         ],
         [
-          528.573,
-          292.405
+          529.099,
+          293.42
         ]
-      ]
+      ],
+      "stencilRef": 1
     },
     {
-      "id": "eye_right_iris",
-      "texture": "assets/parts/eye_right_iris.png",
+      "id": "eye_R_sclera",
+      "texture": "assets/parts-v2/eye_R_sclera.png",
       "zIndex": 14,
-      "parentId": "face_base",
+      "parentId": "head_root",
       "bounds": {
-        "x": 494.662,
-        "y": 263.7536,
-        "width": 31.1144,
-        "height": 41.6024
+        "x": 568.059,
+        "y": 278.402,
+        "width": 42.598,
+        "height": 25.474
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671581,
       "pivot": {
-        "x": 510.219,
-        "y": 284.555
+        "x": 589.358,
+        "y": 291.139
       },
       "meshGrid": {
         "cols": 8,
-        "rows": 8
+        "rows": 4
       },
-      "depth": 0.27,
+      "depth": 0.24,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
-          "type": "yawPitchParallax",
-          "depth": 0.27,
-          "cylinderSquash": 0.24
+          "type": "squashToCurve",
+          "param": "ParamEyeLOpen",
+          "invert": true,
+          "minThickness": 0.0
         },
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeLSmile",
+          "amplitudePx": -4.2
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.24,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "eyeCloseCurve": [
+        [
+          568.059,
+          292.696
+        ],
+        [
+          578.708,
+          294.796
+        ],
+        [
+          589.358,
+          295.396
+        ],
+        [
+          600.007,
+          294.796
+        ],
+        [
+          610.657,
+          292.696
+        ]
+      ],
+      "stencilRef": 2
+    },
+    {
+      "id": "eye_L_iris",
+      "texture": "assets/parts-v2/eye_L_iris.png",
+      "zIndex": 15,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 495.492,
+        "y": 275.405,
+        "width": 29.968,
+        "height": 29.113
+      },
+      "textureScale": 4.67165,
+      "pivot": {
+        "x": 510.476,
+        "y": 289.962
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 6
+      },
+      "depth": 0.25,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
         {
           "type": "translate",
           "param": "ParamEyeBallX",
-          "x": 11.0,
+          "x": 4.2,
           "y": 0.0
         },
         {
           "type": "translate",
           "param": "ParamEyeBallY",
           "x": 0.0,
-          "y": -7.5
+          "y": -2.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.25,
+          "cylinderSquash": 0.2,
+          "source": "head"
+        }
+      ],
+      "clipMaskBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_iris",
+      "texture": "assets/parts-v2/eye_R_iris.png",
+      "zIndex": 16,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 571.698,
+        "y": 275.191,
+        "width": 29.54,
+        "height": 28.685
+      },
+      "textureScale": 4.671632,
+      "pivot": {
+        "x": 586.468,
+        "y": 289.533
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 6
+      },
+      "depth": 0.25,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamEyeBallX",
+          "x": 4.2,
+          "y": 0.0
+        },
+        {
+          "type": "translate",
+          "param": "ParamEyeBallY",
+          "x": 0.0,
+          "y": -2.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.25,
+          "cylinderSquash": 0.2,
+          "source": "head"
+        }
+      ],
+      "clipMaskBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_highlights",
+      "texture": "assets/parts-v2/eye_L_highlights.png",
+      "zIndex": 17,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 496.99,
+        "y": 280.115,
+        "width": 27.4,
+        "height": 17.339
+      },
+      "textureScale": 4.671533,
+      "pivot": {
+        "x": 510.69,
+        "y": 288.784
+      },
+      "meshGrid": {
+        "cols": 4,
+        "rows": 4
+      },
+      "depth": 0.26,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamEyeBallX",
+          "x": 4.6,
+          "y": 0.0
+        },
+        {
+          "type": "translate",
+          "param": "ParamEyeBallY",
+          "x": 0.0,
+          "y": -2.8
         },
         {
           "type": "scale",
           "param": "ParamEyeStarScale",
-          "x": 0.18,
-          "y": 0.18,
+          "x": 0.22,
+          "y": 0.22,
           "base": 1.0
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.18,
+          "source": "head"
         }
       ],
-      "clipMaskBy": "eye_right_sclera"
+      "clipMaskBy": "eye_L_sclera"
     },
     {
-      "id": "mouth",
-      "texture": "assets/parts/mouth.png",
-      "zIndex": 15,
-      "parentId": "face_base",
+      "id": "eye_R_highlights",
+      "texture": "assets/parts-v2/eye_R_highlights.png",
+      "zIndex": 18,
+      "parentId": "head_root",
       "bounds": {
-        "x": 533.8172,
-        "y": 329.4784,
-        "width": 29.716,
-        "height": 19.228
+        "x": 571.912,
+        "y": 279.901,
+        "width": 27.4,
+        "height": 17.125
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671533,
       "pivot": {
-        "x": 548.675,
-        "y": 338.164
+        "x": 585.612,
+        "y": 288.464
       },
       "meshGrid": {
-        "cols": 10,
-        "rows": 8
+        "cols": 4,
+        "rows": 4
       },
-      "depth": 0.32,
+      "depth": 0.26,
       "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamEyeBallX",
+          "x": 4.6,
+          "y": 0.0
+        },
+        {
+          "type": "translate",
+          "param": "ParamEyeBallY",
+          "x": 0.0,
+          "y": -2.8
+        },
+        {
+          "type": "scale",
+          "param": "ParamEyeStarScale",
+          "x": 0.22,
+          "y": 0.22,
+          "base": 1.0
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.18,
+          "source": "head"
+        }
+      ],
+      "clipMaskBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_lashes_lower",
+      "texture": "assets/parts-v2/eye_L_lashes_lower.png",
+      "zIndex": 19,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 490.782,
+        "y": 295.313,
+        "width": 30.825,
+        "height": 10.275
+      },
+      "textureScale": 4.671533,
+      "pivot": {
+        "x": 506.195,
+        "y": 300.45
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 2
+      },
+      "depth": 0.26,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamEyeRSmile",
+          "x": 0.0,
+          "y": -3.2
+        },
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeRSmile",
+          "amplitudePx": -3.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "eye_R_lashes_lower",
+      "texture": "assets/parts-v2/eye_R_lashes_lower.png",
+      "zIndex": 20,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 574.909,
+        "y": 294.243,
+        "width": 31.253,
+        "height": 10.917
+      },
+      "textureScale": 4.671552,
+      "pivot": {
+        "x": 590.535,
+        "y": 299.702
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 2
+      },
+      "depth": 0.26,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamEyeLSmile",
+          "x": 0.0,
+          "y": -3.2
+        },
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeLSmile",
+          "amplitudePx": -3.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "eye_L_lashes_upper",
+      "texture": "assets/parts-v2/eye_L_lashes_upper.png",
+      "zIndex": 21,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 470.875,
+        "y": 270.696,
+        "width": 62.077,
+        "height": 30.611
+      },
+      "textureScale": 4.671618,
+      "pivot": {
+        "x": 501.913,
+        "y": 286.002
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": 0.27,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "squashToCurve",
+          "param": "ParamEyeROpen",
+          "invert": true,
+          "minThickness": 0.22
+        },
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeRSmile",
+          "amplitudePx": -5.0
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.27,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "eyeCloseCurve": [
+        [
+          470.875,
+          290.311
+        ],
+        [
+          486.394,
+          292.311
+        ],
+        [
+          501.913,
+          292.911
+        ],
+        [
+          517.433,
+          292.311
+        ],
+        [
+          532.952,
+          290.311
+        ]
+      ],
+      "overBangsAlpha": 0.26
+    },
+    {
+      "id": "eye_R_lashes_upper",
+      "texture": "assets/parts-v2/eye_R_lashes_upper.png",
+      "zIndex": 22,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 563.991,
+        "y": 270.482,
+        "width": 61.65,
+        "height": 30.183
+      },
+      "textureScale": 4.671533,
+      "pivot": {
+        "x": 594.816,
+        "y": 285.574
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": 0.27,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "squashToCurve",
+          "param": "ParamEyeLOpen",
+          "invert": true,
+          "minThickness": 0.22
+        },
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeLSmile",
+          "amplitudePx": -5.0
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.27,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "eyeCloseCurve": [
+        [
+          563.991,
+          289.806
+        ],
+        [
+          579.404,
+          291.806
+        ],
+        [
+          594.816,
+          292.406
+        ],
+        [
+          610.228,
+          291.806
+        ],
+        [
+          625.641,
+          289.806
+        ]
+      ],
+      "overBangsAlpha": 0.26
+    },
+    {
+      "id": "eye_L_crease",
+      "texture": "assets/parts-v2/eye_L_crease.png",
+      "zIndex": 23,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 472.159,
+        "y": 254.856,
+        "width": 62.72,
+        "height": 10.917
+      },
+      "textureScale": 4.671556,
+      "pivot": {
+        "x": 503.519,
+        "y": 260.315
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 2
+      },
+      "depth": 0.26,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "eye_R_crease",
+      "texture": "assets/parts-v2/eye_R_crease.png",
+      "zIndex": 24,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 560.138,
+        "y": 254.213,
+        "width": 61.222,
+        "height": 10.703
+      },
+      "textureScale": 4.671523,
+      "pivot": {
+        "x": 590.749,
+        "y": 259.565
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 2
+      },
+      "depth": 0.26,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.26,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "eye_L_closed",
+      "texture": "assets/parts-v2/eye_L_closed.png",
+      "zIndex": 25,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 476.654,
+        "y": 281.613,
+        "width": 55.442,
+        "height": 16.269
+      },
+      "textureScale": 4.671549,
+      "pivot": {
+        "x": 504.375,
+        "y": 289.748
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": 0.27,
+      "defaultVisible": false,
+      "isDiffPart": true,
+      "deformers": [
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeRSmile",
+          "amplitudePx": -10.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.27,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "overBangsAlpha": 0.26
+    },
+    {
+      "id": "eye_R_closed",
+      "texture": "assets/parts-v2/eye_R_closed.png",
+      "zIndex": 26,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 563.991,
+        "y": 281.613,
+        "width": 55.442,
+        "height": 16.269
+      },
+      "textureScale": 4.671549,
+      "pivot": {
+        "x": 591.712,
+        "y": 289.748
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": 0.27,
+      "defaultVisible": false,
+      "isDiffPart": true,
+      "deformers": [
+        {
+          "type": "bendCurve",
+          "param": "ParamEyeLSmile",
+          "amplitudePx": -10.5
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.27,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "overBangsAlpha": 0.26
+    },
+    {
+      "id": "nose",
+      "texture": "assets/parts-v2/nose.png",
+      "zIndex": 27,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 543.87,
+        "y": 304.518,
+        "width": 9.846,
+        "height": 15.198
+      },
+      "textureScale": 4.671948,
+      "pivot": {
+        "x": 548.793,
+        "y": 312.117
+      },
+      "meshGrid": {
+        "cols": 2,
+        "rows": 2
+      },
+      "depth": 0.36,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.36,
+          "cylinderSquash": 0.14,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "mouth_closed",
+      "texture": "assets/parts-v2/mouth_closed.png",
+      "zIndex": 28,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 534.879,
+        "y": 333.63,
+        "width": 28.256,
+        "height": 9.847
+      },
+      "textureScale": 4.671574,
+      "pivot": {
+        "x": 549.007,
+        "y": 338.553
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 4
+      },
+      "depth": 0.27,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "bendCurve",
+          "param": "ParamMouthForm",
+          "amplitudePx": -3.2
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.27,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "mouth_cavity",
+      "texture": "assets/parts-v2/mouth_cavity.png",
+      "zIndex": 29,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 534.237,
+        "y": 329.991,
+        "width": 28.684,
+        "height": 17.553
+      },
+      "textureScale": 4.671594,
+      "pivot": {
+        "x": 548.579,
+        "y": 338.767
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 6
+      },
+      "depth": 0.26,
+      "defaultVisible": false,
       "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.32,
-          "cylinderSquash": 0.22
-        },
-        {
-          "type": "squashToCurve",
-          "param": "ParamMouthOpenY",
-          "invert": true,
-          "curveRef": "closeCurve",
-          "minThickness": 0.055
-        },
-        {
-          "type": "bendCurve",
-          "param": "ParamMouthForm",
-          "amplitudePx": -4.2
+          "depth": 0.26,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
       ],
-      "closeCurve": [
-        [
-          536.614,
-          335.984
-        ],
-        [
-          540.634,
-          337.21
-        ],
-        [
-          544.655,
-          337.937
-        ],
-        [
-          548.675,
-          338.164
-        ],
-        [
-          552.696,
-          337.892
-        ],
-        [
-          556.716,
-          337.121
-        ],
-        [
-          560.736,
-          335.85
-        ]
-      ],
-      "maxOpenHeightToWidthRatio": 0.58
+      "stencilRef": 3
     },
     {
-      "id": "hair_side_left",
-      "texture": "assets/parts/hair_side_left.png",
-      "zIndex": 16,
+      "id": "mouth_tongue",
+      "texture": "assets/parts-v2/mouth_tongue.png",
+      "zIndex": 30,
       "parentId": "head_root",
       "bounds": {
-        "x": 543.2564,
-        "y": 122.5152,
-        "width": 167.808,
-        "height": 298.2088
+        "x": 536.163,
+        "y": 334.701,
+        "width": 24.403,
+        "height": 12.843
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671557,
       "pivot": {
-        "x": 627.16,
-        "y": 158.3
+        "x": 548.365,
+        "y": 341.123
       },
       "meshGrid": {
-        "cols": 10,
-        "rows": 14
+        "cols": 6,
+        "rows": 4
       },
-      "depth": 0.36,
-      "defaultVisible": true,
-      "isDiffPart": false,
+      "depth": 0.265,
+      "defaultVisible": false,
+      "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.36,
-          "cylinderSquash": 0.2
-        },
-        {
-          "type": "physicsBend",
-          "chainId": "hair_side_left",
-          "uvAxis": "v",
-          "maxShiftPx": 24.0
-        }
-      ]
-    },
-    {
-      "id": "hair_side_right",
-      "texture": "assets/parts/hair_side_right.png",
-      "zIndex": 17,
-      "parentId": "head_root",
-      "bounds": {
-        "x": 373.0012,
-        "y": 119.7184,
-        "width": 180.3936,
-        "height": 301.7048
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 463.198,
-        "y": 155.923
-      },
-      "meshGrid": {
-        "cols": 10,
-        "rows": 14
-      },
-      "depth": 0.36,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.36,
-          "cylinderSquash": 0.2
-        },
-        {
-          "type": "physicsBend",
-          "chainId": "hair_side_right",
-          "uvAxis": "v",
-          "maxShiftPx": 24.0
-        }
-      ]
-    },
-    {
-      "id": "hair_bangs",
-      "texture": "assets/parts/hair_bangs.png",
-      "zIndex": 18,
-      "parentId": "head_root",
-      "bounds": {
-        "x": 459.3524,
-        "y": 125.6616,
-        "width": 182.4912,
-        "height": 197.1744
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 550.598,
-        "y": 149.323
-      },
-      "meshGrid": {
-        "cols": 12,
-        "rows": 10
-      },
-      "depth": 0.44,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.44,
-          "cylinderSquash": 0.18
-        },
-        {
-          "type": "physicsBend",
-          "chainId": "hair_bangs",
-          "uvAxis": "v",
-          "maxShiftPx": 13.0
-        }
-      ]
-    },
-    {
-      "id": "eye_left_lid",
-      "texture": "assets/parts/eye_left_lid.png",
-      "zIndex": 19,
-      "parentId": "face_base",
-      "bounds": {
-        "x": 564.9316,
-        "y": 270.0464,
-        "width": 60.1312,
-        "height": 34.96
-      },
-      "textureScale": 2.860412,
-      "pivot": {
-        "x": 594.997,
-        "y": 287.526
-      },
-      "meshGrid": {
-        "cols": 10,
-        "rows": 8
-      },
-      "depth": 0.29,
-      "defaultVisible": true,
-      "isDiffPart": false,
-      "deformers": [
-        {
-          "type": "yawPitchParallax",
-          "depth": 0.29,
-          "cylinderSquash": 0.26
-        },
-        {
-          "type": "squashToCurve",
-          "param": "ParamEyeLOpen",
-          "invert": true
-        },
-        {
-          "type": "bendCurve",
-          "param": "ParamEyeLSmile",
-          "amplitudePx": -6.5
+          "depth": 0.265,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
       ],
-      "eyeCloseCurve": [
-        [
-          567.379,
-          292.405
-        ],
-        [
-          577.168,
-          296.007
-        ],
-        [
-          586.956,
-          296.328
-        ],
-        [
-          597.095,
-          295.315
-        ],
-        [
-          606.884,
-          289.818
-        ]
-      ]
+      "clipMaskBy": "mouth_cavity"
     },
     {
-      "id": "eye_right_lid",
-      "texture": "assets/parts/eye_right_lid.png",
-      "zIndex": 20,
-      "parentId": "face_base",
+      "id": "mouth_teeth",
+      "texture": "assets/parts-v2/mouth_teeth.png",
+      "zIndex": 31,
+      "parentId": "head_root",
       "bounds": {
-        "x": 472.6372,
-        "y": 270.0464,
-        "width": 60.1312,
-        "height": 35.6592
+        "x": 538.09,
+        "y": 330.205,
+        "width": 20.764,
+        "height": 5.352
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671547,
       "pivot": {
-        "x": 502.703,
-        "y": 287.876
+        "x": 548.472,
+        "y": 332.881
       },
       "meshGrid": {
-        "cols": 10,
-        "rows": 8
+        "cols": 6,
+        "rows": 2
       },
-      "depth": 0.29,
-      "defaultVisible": true,
-      "isDiffPart": false,
+      "depth": 0.268,
+      "defaultVisible": false,
+      "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.29,
-          "cylinderSquash": 0.26
-        },
-        {
-          "type": "squashToCurve",
-          "param": "ParamEyeROpen",
-          "invert": true
-        },
-        {
-          "type": "bendCurve",
-          "param": "ParamEyeRSmile",
-          "amplitudePx": -6.5
+          "depth": 0.268,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
       ],
-      "eyeCloseCurve": [
-        [
-          489.068,
-          289.818
-        ],
-        [
-          498.857,
-          295.315
-        ],
-        [
-          508.646,
-          296.322
-        ],
-        [
-          518.784,
-          296.007
-        ],
-        [
-          528.573,
-          292.405
-        ]
-      ]
+      "clipMaskBy": "mouth_cavity"
     },
     {
-      "id": "brow_left",
-      "texture": "assets/parts/brow_left.png",
-      "zIndex": 21,
-      "parentId": "face_base",
+      "id": "mouth_lip_open",
+      "texture": "assets/parts-v2/mouth_lip_open.png",
+      "zIndex": 32,
+      "parentId": "head_root",
       "bounds": {
-        "x": 566.6796,
-        "y": 253.6152,
-        "width": 50.3424,
-        "height": 10.488
+        "x": 534.237,
+        "y": 329.991,
+        "width": 28.898,
+        "height": 17.339
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671604,
       "pivot": {
-        "x": 591.851,
-        "y": 258.859
+        "x": 548.686,
+        "y": 338.66
       },
       "meshGrid": {
         "cols": 8,
-        "rows": 4
+        "rows": 6
       },
-      "depth": 0.3,
-      "defaultVisible": true,
-      "isDiffPart": false,
+      "depth": 0.275,
+      "defaultVisible": false,
+      "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.3,
-          "cylinderSquash": 0.24
-        },
-        {
-          "type": "translate",
-          "param": "ParamBrowLY",
-          "x": 0.0,
-          "y": -8.0
-        },
-        {
-          "type": "rotate",
-          "param": "ParamBrowLAngle",
-          "degPerUnit": 10.0
-        },
-        {
-          "type": "bendCurve",
-          "param": "ParamBrowLAngle",
-          "amplitudePx": 3.5
+          "depth": 0.275,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
       ]
     },
     {
-      "id": "brow_right",
-      "texture": "assets/parts/brow_right.png",
-      "zIndex": 22,
-      "parentId": "face_base",
+      "id": "mouth_pout",
+      "texture": "assets/parts-v2/mouth_pout.png",
+      "zIndex": 33,
+      "parentId": "head_root",
       "bounds": {
-        "x": 479.2796,
-        "y": 254.3144,
-        "width": 50.692,
-        "height": 9.7888
+        "x": 541.087,
+        "y": 328.921,
+        "width": 15.412,
+        "height": 16.911
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671684,
       "pivot": {
-        "x": 504.626,
-        "y": 259.209
+        "x": 548.793,
+        "y": 337.376
       },
       "meshGrid": {
-        "cols": 8,
-        "rows": 4
+        "cols": 6,
+        "rows": 6
       },
-      "depth": 0.3,
-      "defaultVisible": true,
-      "isDiffPart": false,
+      "depth": 0.275,
+      "defaultVisible": false,
+      "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.3,
-          "cylinderSquash": 0.24
-        },
+          "depth": 0.275,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ]
+    },
+    {
+      "id": "brow_L",
+      "texture": "assets/parts-v2/brow_L.png",
+      "zIndex": 34,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 471.945,
+        "y": 254.856,
+        "width": 63.148,
+        "height": 10.917
+      },
+      "textureScale": 4.671565,
+      "pivot": {
+        "x": 503.519,
+        "y": 260.315
+      },
+      "meshGrid": {
+        "cols": 8,
+        "rows": 2
+      },
+      "depth": 0.28,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
         {
           "type": "translate",
           "param": "ParamBrowRY",
           "x": 0.0,
-          "y": -8.0
+          "y": -6.5
         },
         {
           "type": "rotate",
@@ -1022,114 +1496,271 @@
           "degPerUnit": -10.0
         },
         {
-          "type": "bendCurve",
-          "param": "ParamBrowRAngle",
-          "amplitudePx": 3.5
+          "type": "yawPitchParallax",
+          "depth": 0.28,
+          "cylinderSquash": 0.22,
+          "source": "head"
         }
-      ]
+      ],
+      "overBangsAlpha": 0.68
     },
     {
-      "id": "hairclip_moon",
-      "texture": "assets/parts/hairclip_moon.png",
-      "zIndex": 23,
-      "parentId": "hair_bangs",
+      "id": "brow_R",
+      "texture": "assets/parts-v2/brow_R.png",
+      "zIndex": 35,
+      "parentId": "head_root",
       "bounds": {
-        "x": 601.6396,
-        "y": 199.4272,
-        "width": 39.1552,
-        "height": 66.424
+        "x": 560.138,
+        "y": 254.213,
+        "width": 61.222,
+        "height": 10.703
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671523,
       "pivot": {
-        "x": 621.217,
-        "y": 232.639
+        "x": 590.749,
+        "y": 259.565
       },
       "meshGrid": {
-        "cols": 2,
+        "cols": 8,
         "rows": 2
       },
-      "depth": 0.44,
+      "depth": 0.28,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "translate",
+          "param": "ParamBrowLY",
+          "x": 0.0,
+          "y": -6.5
+        },
+        {
+          "type": "rotate",
+          "param": "ParamBrowLAngle",
+          "degPerUnit": 10.0
+        },
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.28,
+          "cylinderSquash": 0.22,
+          "source": "head"
+        }
+      ],
+      "overBangsAlpha": 0.68
+    },
+    {
+      "id": "hair_side_L",
+      "texture": "assets/parts-v2/hair_side_L.png",
+      "zIndex": 36,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 373.69,
+        "y": 151.036,
+        "width": 129.936,
+        "height": 268.861
+      },
+      "textureScale": 2.339613,
+      "pivot": {
+        "x": 471.142,
+        "y": 172.545
+      },
+      "meshGrid": {
+        "cols": 10,
+        "rows": 14
+      },
+      "depth": 0.3,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.44,
-          "cylinderSquash": 0.18
+          "depth": 0.3,
+          "cylinderSquash": 0.18,
+          "source": "head"
+        },
+        {
+          "type": "physicsBend",
+          "chainId": "hair_side_L",
+          "uvAxis": "v",
+          "maxShiftPx": 24.0
         }
-      ],
-      "rigidFollowParent": true,
-      "anchorUv": [
-        0.887,
-        0.5426
       ]
     },
     {
-      "id": "ahoge",
-      "texture": "assets/parts/ahoge.png",
-      "zIndex": 24,
+      "id": "hair_side_R",
+      "texture": "assets/parts-v2/hair_side_R.png",
+      "zIndex": 37,
       "parentId": "head_root",
       "bounds": {
-        "x": 468.0924,
-        "y": 71.124,
-        "width": 103.4816,
-        "height": 59.432
+        "x": 588.394,
+        "y": 148.253,
+        "width": 122.016,
+        "height": 271.43
       },
-      "textureScale": 2.860412,
+      "textureScale": 2.335759,
       "pivot": {
-        "x": 532.251,
-        "y": 123.424
+        "x": 618.898,
+        "y": 169.967
       },
       "meshGrid": {
-        "cols": 6,
-        "rows": 8
+        "cols": 10,
+        "rows": 14
+      },
+      "depth": 0.3,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.3,
+          "cylinderSquash": 0.18,
+          "source": "head"
+        },
+        {
+          "type": "physicsBend",
+          "chainId": "hair_side_R",
+          "uvAxis": "v",
+          "maxShiftPx": 24.0
+        }
+      ]
+    },
+    {
+      "id": "hair_bangs",
+      "texture": "assets/parts-v2/hair_bangs.png",
+      "zIndex": 38,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 423.995,
+        "y": 122.565,
+        "width": 238.037,
+        "height": 251.737
+      },
+      "textureScale": 2.61724,
+      "pivot": {
+        "x": 546.0,
+        "y": 137.669
+      },
+      "meshGrid": {
+        "cols": 14,
+        "rows": 12
+      },
+      "depth": 0.38,
+      "defaultVisible": true,
+      "isDiffPart": false,
+      "deformers": [
+        {
+          "type": "yawPitchParallax",
+          "depth": 0.38,
+          "cylinderSquash": 0.16,
+          "source": "head"
+        },
+        {
+          "type": "physicsBend",
+          "chainId": "hair_bangs",
+          "uvAxis": "v",
+          "maxShiftPx": 12.0
+        }
+      ],
+      "castBangShadow": true
+    },
+    {
+      "id": "hairclip_moon",
+      "texture": "assets/parts-v2/hairclip_moon.png",
+      "zIndex": 39,
+      "parentId": "hair_bangs",
+      "bounds": {
+        "x": 601.88,
+        "y": 199.414,
+        "width": 38.745,
+        "height": 66.359
+      },
+      "textureScale": 4.671571,
+      "pivot": {
+        "x": 621.252,
+        "y": 232.593
+      },
+      "meshGrid": {
+        "cols": 4,
+        "rows": 4
       },
       "depth": 0.42,
       "defaultVisible": true,
       "isDiffPart": false,
+      "deformers": [],
+      "rigidFollowParent": true,
+      "anchorUv": [
+        0.8287,
+        0.4371
+      ]
+    },
+    {
+      "id": "ahoge",
+      "texture": "assets/parts-v2/ahoge.png",
+      "zIndex": 40,
+      "parentId": "head_root",
+      "bounds": {
+        "x": 468.52,
+        "y": 71.405,
+        "width": 102.321,
+        "height": 68.713
+      },
+      "textureScale": 4.671573,
+      "pivot": {
+        "x": 548.33,
+        "y": 131.872
+      },
+      "meshGrid": {
+        "cols": 6,
+        "rows": 6
+      },
+      "depth": 0.36,
+      "defaultVisible": true,
+      "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.42,
-          "cylinderSquash": 0.12
+          "depth": 0.36,
+          "cylinderSquash": 0.1,
+          "source": "head"
         },
         {
           "type": "physicsBend",
           "chainId": "ahoge",
           "uvAxis": "v",
           "invertUv": true,
-          "maxShiftPx": 30.0
+          "maxShiftPx": 28.0
         }
       ]
     },
     {
       "id": "glasses",
-      "texture": "assets/parts/glasses.png",
-      "zIndex": 25,
-      "parentId": "face_base",
+      "texture": "assets/parts-v2/glasses.png",
+      "zIndex": 41,
+      "parentId": "head_root",
       "bounds": {
-        "x": 483.8244,
-        "y": 275.64,
-        "width": 128.6528,
-        "height": 42.3016
+        "x": 483.932,
+        "y": 276.69,
+        "width": 128.223,
+        "height": 40.029
       },
-      "textureScale": 2.860412,
+      "textureScale": 4.671549,
       "pivot": {
-        "x": 548.151,
-        "y": 296.791
+        "x": 548.043,
+        "y": 296.704
       },
       "meshGrid": {
         "cols": 8,
         "rows": 4
       },
-      "depth": 0.56,
+      "depth": 0.42,
       "defaultVisible": false,
       "isDiffPart": true,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.56,
-          "cylinderSquash": 0.16
+          "depth": 0.42,
+          "cylinderSquash": 0.16,
+          "source": "head"
         }
       ],
       "opacityParam": "ParamGlassesVisible"
@@ -1139,92 +1770,156 @@
     {
       "id": "ahoge",
       "targetPartId": "ahoge",
+      "segments": 2,
       "inputWeights": {
-        "ParamAngleX": 0.45,
-        "ParamAngleY": 0.35,
-        "ParamAngleZ": 0.85,
-        "ParamBodyAngleX": 0.25
+        "ParamAngleX": 0.9,
+        "ParamAngleZ": 1.0,
+        "ParamBodyAngleX": 0.4
       },
-      "stiffness": 42.0,
-      "damping": 5.2,
-      "gravity": 0.15,
-      "maxAngleDeg": 32.0
+      "stiffness": 56.0,
+      "damping": 7.4,
+      "gravity": 0.45,
+      "maxAngleDeg": 28.0
     },
     {
       "id": "hair_bangs",
       "targetPartId": "hair_bangs",
+      "segments": 2,
       "inputWeights": {
-        "ParamAngleX": 0.35,
-        "ParamAngleZ": 0.65,
-        "ParamBodyAngleX": 0.2
+        "ParamAngleX": 0.6,
+        "ParamAngleZ": 0.8,
+        "ParamBodyAngleX": 0.3
       },
-      "stiffness": 58.0,
-      "damping": 8.8,
-      "gravity": 0.45,
-      "maxAngleDeg": 14.0
+      "stiffness": 42.0,
+      "damping": 7.0,
+      "gravity": 0.55,
+      "maxAngleDeg": 18.0
     },
     {
-      "id": "hair_side_left",
-      "targetPartId": "hair_side_left",
+      "id": "hair_side_L",
+      "targetPartId": "hair_side_L",
+      "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.5,
-        "ParamAngleZ": 0.8,
+        "ParamAngleX": 0.55,
+        "ParamAngleZ": 0.85,
         "ParamBodyAngleX": 0.35
       },
       "stiffness": 34.0,
-      "damping": 6.4,
-      "gravity": 0.55,
+      "damping": 8.4,
+      "gravity": 0.6,
       "maxAngleDeg": 22.0
     },
     {
-      "id": "hair_side_right",
-      "targetPartId": "hair_side_right",
+      "id": "hair_side_R",
+      "targetPartId": "hair_side_R",
+      "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.5,
-        "ParamAngleZ": 0.8,
+        "ParamAngleX": 0.55,
+        "ParamAngleZ": 0.85,
         "ParamBodyAngleX": 0.35
       },
       "stiffness": 34.0,
-      "damping": 6.4,
-      "gravity": 0.55,
+      "damping": 8.4,
+      "gravity": 0.6,
       "maxAngleDeg": 22.0
     },
     {
       "id": "hair_back",
       "targetPartId": "hair_back",
+      "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.4,
-        "ParamAngleZ": 0.7,
+        "ParamAngleX": 0.45,
+        "ParamAngleZ": 0.75,
         "ParamBodyAngleX": 0.4
       },
-      "stiffness": 24.0,
-      "damping": 5.8,
-      "gravity": 0.65,
+      "stiffness": 26.0,
+      "damping": 7.6,
+      "gravity": 0.68,
       "maxAngleDeg": 20.0
     },
     {
       "id": "badge_star",
       "targetPartId": "badge_star",
+      "segments": 1,
       "inputWeights": {
-        "ParamBodyAngleX": 0.75,
-        "ParamBodyAngleZ": 0.9,
+        "ParamBodyAngleX": 0.78,
+        "ParamBodyAngleZ": 0.92,
         "ParamAngleX": 0.15
       },
       "stiffness": 28.0,
-      "damping": 5.0,
+      "damping": 5.2,
       "gravity": 0.8,
       "maxAngleDeg": 24.0
     },
     {
-      "id": "skirt",
-      "targetPartId": "skirt",
+      "id": "skirt_pleated",
+      "targetPartId": "skirt_pleated",
+      "segments": 2,
       "inputWeights": {
         "ParamBodyAngleX": 0.65,
-        "ParamBodyAngleZ": 0.7
+        "ParamBodyAngleZ": 0.72
       },
       "stiffness": 30.0,
       "damping": 6.2,
       "gravity": 0.75,
+      "maxAngleDeg": 16.0
+    },
+    {
+      "id": "arm_L",
+      "targetPartId": "arm_L",
+      "segments": 2,
+      "inputWeights": {
+        "ParamBodyAngleX": 0.45,
+        "ParamBodyAngleZ": 0.65,
+        "ParamBreath": 0.25
+      },
+      "stiffness": 36.0,
+      "damping": 7.2,
+      "gravity": 0.7,
+      "maxAngleDeg": 12.0
+    },
+    {
+      "id": "arm_R",
+      "targetPartId": "arm_R",
+      "segments": 2,
+      "inputWeights": {
+        "ParamBodyAngleX": 0.45,
+        "ParamBodyAngleZ": 0.65,
+        "ParamBreath": 0.25
+      },
+      "stiffness": 36.0,
+      "damping": 7.2,
+      "gravity": 0.7,
+      "maxAngleDeg": 12.0
+    },
+    {
+      "id": "eye_jelly_L",
+      "targetPartId": "eye_L_highlights",
+      "segments": 1,
+      "mode": "eyeJelly",
+      "inputWeights": {
+        "ParamAngleX": 0.55,
+        "ParamEyeBallX": 1.0,
+        "ParamEyeROpen": 0.6
+      },
+      "stiffness": 95.0,
+      "damping": 7.8,
+      "gravity": 0.2,
+      "maxAngleDeg": 16.0
+    },
+    {
+      "id": "eye_jelly_R",
+      "targetPartId": "eye_R_highlights",
+      "segments": 1,
+      "mode": "eyeJelly",
+      "inputWeights": {
+        "ParamAngleX": 0.55,
+        "ParamEyeBallX": 1.0,
+        "ParamEyeLOpen": 0.6
+      },
+      "stiffness": 95.0,
+      "damping": 7.8,
+      "gravity": 0.2,
       "maxAngleDeg": 16.0
     }
   ],
@@ -1241,8 +1936,8 @@
       "priority": 2,
       "partIds": [
         "face_base",
-        "eye_left_sclera",
-        "eye_right_sclera",
+        "eye_L_sclera",
+        "eye_R_sclera",
         "hair_bangs"
       ]
     },
@@ -1252,7 +1947,7 @@
       "partIds": [
         "badge_star",
         "torso",
-        "neck_headphones"
+        "headphones_cups_front"
       ]
     }
   ],
@@ -1276,22 +1971,25 @@
       "transitionMs": 280,
       "blinkIntervalScale": 0.95,
       "paramDeltas": {
-        "ParamAngleZ": 9.0,
+        "ParamAngleZ": 8.5,
         "ParamAngleY": 3.5,
-        "ParamBrowLY": 0.35,
-        "ParamBrowLAngle": 0.25,
+        "ParamBrowLY": 0.42,
+        "ParamBrowLAngle": 0.28,
         "ParamBrowRY": -0.05,
-        "ParamMouthForm": 0.15
+        "ParamMouthForm": 0.28
       },
       "eyeOpenScale": {
         "ParamEyeLOpen": 1.0,
         "ParamEyeROpen": 1.0
       },
-      "paramOverrides": {},
+      "paramOverrides": {
+        "ParamEyeLSmile": 0.24,
+        "ParamEyeRSmile": 0.24
+      },
       "onEnterImpulse": [
         {
           "chainId": "ahoge",
-          "impulseDegPerSec": 190.0
+          "impulseDegPerSec": 195.0
         }
       ]
     },
@@ -1302,11 +2000,11 @@
       "blinkIntervalScale": 1.25,
       "paramDeltas": {
         "ParamAngleY": -2.5,
-        "ParamBrowLY": -0.22,
-        "ParamBrowRY": -0.22,
-        "ParamBrowLAngle": -0.28,
-        "ParamBrowRAngle": -0.28,
-        "ParamMouthForm": -0.25
+        "ParamBrowLY": -0.26,
+        "ParamBrowRY": -0.26,
+        "ParamBrowLAngle": -0.32,
+        "ParamBrowRAngle": -0.32,
+        "ParamMouthForm": -0.28
       },
       "eyeOpenScale": {
         "ParamEyeLOpen": 0.78,
@@ -1322,10 +2020,11 @@
       "blinkIntervalScale": 1.15,
       "paramDeltas": {
         "ParamAngleY": 4.0,
-        "ParamBrowLY": 0.55,
-        "ParamBrowRY": 0.55,
-        "ParamBrowLAngle": 0.18,
-        "ParamBrowRAngle": 0.18
+        "ParamBrowLY": 0.58,
+        "ParamBrowRY": 0.58,
+        "ParamBrowLAngle": 0.2,
+        "ParamBrowRAngle": 0.2,
+        "ParamMouthForm": -0.58
       },
       "eyeOpenScale": {
         "ParamEyeLOpen": 1.0,
@@ -1333,12 +2032,20 @@
       },
       "paramOverrides": {
         "ParamEyeStarScale": 1.45,
-        "ParamMouthOpenY": 0.42
+        "ParamMouthOpenY": 0.45
       },
       "onEnterImpulse": [
         {
           "chainId": "ahoge",
-          "impulseDegPerSec": 220.0
+          "impulseDegPerSec": 230.0
+        },
+        {
+          "chainId": "eye_jelly_L",
+          "impulseDegPerSec": 140.0
+        },
+        {
+          "chainId": "eye_jelly_R",
+          "impulseDegPerSec": 140.0
         }
       ]
     },
@@ -1348,17 +2055,17 @@
       "transitionMs": 340,
       "blinkIntervalScale": 1.85,
       "paramDeltas": {
-        "ParamAngleY": -8.0,
+        "ParamAngleY": -7.5,
         "ParamAngleZ": -5.0,
-        "ParamBrowLY": -0.3,
-        "ParamBrowRY": -0.3,
-        "ParamBrowLAngle": 0.32,
-        "ParamBrowRAngle": 0.32,
-        "ParamMouthForm": -0.18
+        "ParamBrowLY": -0.32,
+        "ParamBrowRY": -0.32,
+        "ParamBrowLAngle": 0.34,
+        "ParamBrowRAngle": 0.34,
+        "ParamMouthForm": -0.22
       },
       "eyeOpenScale": {
-        "ParamEyeLOpen": 0.46,
-        "ParamEyeROpen": 0.46
+        "ParamEyeLOpen": 0.48,
+        "ParamEyeROpen": 0.48
       },
       "paramOverrides": {},
       "onEnterImpulse": []

@@ -6,7 +6,10 @@ import { createDefaultParams } from '../deformer.ts';
 import {
 	createPhysicsState,
 	injectPhysicsImpulse,
+	readEyeJellyOffsets,
 	readPhysicsAngles,
+	readPhysicsFrameSnapshot,
+	readPhysicsSegmentAngles,
 	stepPhysics,
 } from '../physics.ts';
 import { validateRigManifest } from '../rig-validator.ts';
@@ -39,19 +42,23 @@ function countReboundPeaks(series: readonly number[], minPeakDeg = 0.5): number 
 	return count;
 }
 
-describe('physics (Physics3 second-order spring-damper solver)', () => {
+describe('physics (v2 multi-segment coupled pendulum + 2D eye jelly solver)', () => {
 	const manifest = loadRealRig();
 	const expectedChainIds = [
 		'ahoge',
 		'hair_bangs',
-		'hair_side_left',
-		'hair_side_right',
+		'hair_side_L',
+		'hair_side_R',
 		'hair_back',
 		'badge_star',
-		'skirt',
+		'skirt_pleated',
+		'arm_L',
+		'arm_R',
+		'eye_jelly_L',
+		'eye_jelly_R',
 	];
 
-	it('loads all 7 chains and demonstrates lag, 1..3 damped rebounds (>=0.5 deg), and <0.5 deg settling within 2.0s', () => {
+	it('loads all 11 chains and demonstrates lag, 1..3 damped rebounds (>=0.5 deg), and <0.5 deg settling within 2.0s', () => {
 		const state = createPhysicsState(manifest);
 		expect(state.chains.map((c) => c.chain.id)).toEqual(expectedChainIds);
 
@@ -78,6 +85,7 @@ describe('physics (Physics3 second-order spring-damper solver)', () => {
 				...createDefaultParams(),
 				ParamAngleX: 30 * s,
 				ParamBodyAngleX: 10 * s,
+				ParamEyeBallX: 0.7 * s,
 			};
 			const angles = stepPhysics(state, dt, params, 1.0);
 			for (const id of expectedChainIds) {
@@ -89,6 +97,7 @@ describe('physics (Physics3 second-order spring-damper solver)', () => {
 			...createDefaultParams(),
 			ParamAngleX: -30,
 			ParamBodyAngleX: -10,
+			ParamEyeBallX: -0.7,
 		};
 		for (let f = 0; f < settleFrames; f += 1) {
 			const angles = stepPhysics(state, dt, finalHoldParams, 1.0);
@@ -118,6 +127,41 @@ describe('physics (Physics3 second-order spring-damper solver)', () => {
 			const settledAngle = Math.abs(post[post.length - 1] ?? 999);
 			expect(settledAngle).toBeLessThan(0.5);
 		}
+	});
+
+	it('produces multi-segment phase lag on 3-segment hair_back and bounded 2D eye jelly offsets', () => {
+		const state = createPhysicsState(manifest);
+		injectPhysicsImpulse(state, 'hair_back', 160, 1.0);
+		injectPhysicsImpulse(state, 'eye_jelly_L', 180, 1.0);
+		injectPhysicsImpulse(state, 'eye_jelly_R', 180, 1.0);
+
+		let sawDistinctSegments = false;
+		let maxJellyPx = 0;
+		for (let f = 0; f < 30; f += 1) {
+			stepPhysics(
+				state,
+				1 / 60,
+				{ ...createDefaultParams(), ParamAngleX: f < 10 ? 25 : -10, ParamEyeBallY: f < 10 ? 0.5 : -0.4 },
+				1.0,
+			);
+			const segs = readPhysicsSegmentAngles(state).hair_back!;
+			if (Math.abs(segs[0] - segs[2]) > 0.3) {
+				sawDistinctSegments = true;
+			}
+			const jelly = readEyeJellyOffsets(state);
+			maxJellyPx = Math.max(
+				maxJellyPx,
+				Math.hypot(jelly.screenLeft[0], jelly.screenLeft[1]),
+				Math.hypot(jelly.screenRight[0], jelly.screenRight[1]),
+			);
+		}
+		expect(sawDistinctSegments).toBe(true);
+		expect(maxJellyPx).toBeGreaterThan(0.1);
+		expect(maxJellyPx).toBeLessThanOrEqual(2.2);
+
+		const snap = readPhysicsFrameSnapshot(state);
+		expect(Object.keys(snap.angles)).toHaveLength(11);
+		expect(snap.segments.hair_back).toHaveLength(3);
 	});
 
 	it('stays finite, bounded by maxAngleDeg, and non-divergent across physicsScale 0/1/2 and 5.0s suspend dt', () => {

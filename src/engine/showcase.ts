@@ -72,8 +72,24 @@ export class ShowcaseChoreographer {
 		const bodyYaw = 6.5 * Math.sin(w * t * 2 - 0.35 + this.phaseOffsetA);
 		const bodyPitch = 3.2 * Math.sin(w * t * 3 - 0.4);
 		const bodyRoll = 3.8 * Math.sin(w * t * 2 + 0.5);
-		const eyeX = 0.72 * Math.sin(w * t * 3 + 0.4);
-		const eyeY = 0.42 * Math.sin(w * t * 4 - 0.2);
+		const eyeX = 0.68 * Math.sin(w * t * 3 + 0.4);
+		const eyeY = 0.40 * Math.sin(w * t * 4 - 0.2);
+
+		let mouthOpenY = 0;
+		let mouthForm = 0;
+		if (t >= 5.2 && t < 9.0) {
+			const p = (t - 5.2) / 3.8;
+			const env = Math.sin(Math.PI * p);
+			mouthOpenY = env * (0.20 + 0.24 * (0.5 + 0.5 * Math.sin(t * 7.5)));
+			mouthForm = 0.35 * env;
+		} else if (t >= 14.2 && t < 17.8) {
+			const p = (t - 14.2) / 3.6;
+			mouthOpenY = 0.38 * Math.sin(Math.PI * p);
+			mouthForm = -0.15 * Math.sin(Math.PI * p);
+		} else if (t >= 19.2 && t < 22.8) {
+			const p = (t - 19.2) / 3.6;
+			mouthForm = -0.35 * Math.sin(Math.PI * p);
+		}
 
 		return {
 			expression,
@@ -87,6 +103,8 @@ export class ShowcaseChoreographer {
 				ParamBodyAngleZ: bodyRoll,
 				ParamEyeBallX: eyeX,
 				ParamEyeBallY: eyeY,
+				ParamMouthOpenY: mouthOpenY,
+				ParamMouthForm: mouthForm,
 			},
 		};
 	}

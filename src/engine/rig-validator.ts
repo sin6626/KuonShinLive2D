@@ -307,6 +307,9 @@ function parsePart(raw: unknown, index: number, errors: string[]): RigPart | nul
 		rigidFollowParent,
 		anchorUv,
 		opacityParam,
+		stencilRef,
+		overBangsAlpha,
+		castBangShadow,
 	} = raw;
 
 	if (!isNonEmptyString(texture)) errors.push(`${label}.texture must be a non-empty string`);
@@ -380,6 +383,15 @@ function parsePart(raw: unknown, index: number, errors: string[]): RigPart | nul
 	if (opacityParam !== undefined && !isModelParamId(opacityParam)) {
 		errors.push(`${label}.opacityParam must be a valid ModelParamId`);
 	}
+	if (stencilRef !== undefined && (!isPositiveInteger(stencilRef) || stencilRef > 255)) {
+		errors.push(`${label}.stencilRef must be an integer in [1, 255]`);
+	}
+	if (overBangsAlpha !== undefined && (!isFiniteNumber(overBangsAlpha) || overBangsAlpha < 0 || overBangsAlpha > 1)) {
+		errors.push(`${label}.overBangsAlpha must be in [0, 1]`);
+	}
+	if (castBangShadow !== undefined && typeof castBangShadow !== 'boolean') {
+		errors.push(`${label}.castBangShadow must be boolean`);
+	}
 
 	if (
 		!isNonEmptyString(id) ||
@@ -416,6 +428,9 @@ function parsePart(raw: unknown, index: number, errors: string[]): RigPart | nul
 		...(typeof rigidFollowParent === 'boolean' ? { rigidFollowParent } : {}),
 		...(parsedAnchorUv ? { anchorUv: parsedAnchorUv } : {}),
 		...(isModelParamId(opacityParam) ? { opacityParam } : {}),
+		...(isPositiveInteger(stencilRef) ? { stencilRef } : {}),
+		...(isFiniteNumber(overBangsAlpha) ? { overBangsAlpha } : {}),
+		...(typeof castBangShadow === 'boolean' ? { castBangShadow } : {}),
 	};
 }
 
@@ -450,12 +465,18 @@ function parsePhysicsChain(
 		errors.push(`${fallback} must be an object`);
 		return null;
 	}
-	const { id, targetPartId, inputWeights, stiffness, damping, gravity, maxAngleDeg } = raw;
+	const { id, targetPartId, segments, mode, inputWeights, stiffness, damping, gravity, maxAngleDeg } = raw;
 	const label = isNonEmptyString(id) ? `physicsChain "${id}"` : fallback;
 
 	if (!isNonEmptyString(id)) errors.push(`${fallback}.id must be a non-empty string`);
 	if (!isNonEmptyString(targetPartId) || !partsById.has(targetPartId)) {
 		errors.push(`${label}.targetPartId references unknown part "${String(targetPartId)}"`);
+	}
+	if (segments !== undefined && (!isPositiveInteger(segments) || segments > 4)) {
+		errors.push(`${label}.segments must be an integer in [1, 4]`);
+	}
+	if (mode !== undefined && mode !== 'pendulum' && mode !== 'eyeJelly') {
+		errors.push(`${label}.mode must be "pendulum" or "eyeJelly"`);
 	}
 	const parsedWeights = parseParamNumberMap(inputWeights, `${label}.inputWeights`, errors);
 	if (!isPositiveNumber(stiffness)) errors.push(`${label}.stiffness must be > 0`);
@@ -480,6 +501,8 @@ function parsePhysicsChain(
 	return {
 		id,
 		targetPartId,
+		...(isPositiveInteger(segments) ? { segments } : {}),
+		...(mode === 'pendulum' || mode === 'eyeJelly' ? { mode } : {}),
 		inputWeights: parsedWeights,
 		stiffness,
 		damping,

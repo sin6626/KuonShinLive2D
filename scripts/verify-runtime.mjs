@@ -10,7 +10,7 @@ const STAGES_DIR = path.join(__dirname, 'verify-runtime');
 const DEFAULT_PORT = 4173;
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, '.workflow/sweep/runtime-verify');
 const SPACE_NAME = 'KuonShinLive2D runtime-verify';
-const MAX_TEXTURE_BYTES = 128 * 1024 * 1024;
+const MAX_TEXTURE_BYTES = 24 * 1024 * 1024;
 const CUBISM_SDK_RE = /live2dcubismcore|pixi-live2d-display|@framework\/live2d|cubismsdk|cubismcore/i;
 
 function parseArgs(argv) {
@@ -41,7 +41,7 @@ function collectTextFiles(dirPath, out = []) {
 }
 
 function runStaticGates() {
-	const partsRun = spawnSync('python3', ['scripts/verify-parts.py'], {
+	const partsRun = spawnSync('python3', ['scripts/verify-parts-v2.py'], {
 		cwd: REPO_ROOT,
 		encoding: 'utf8',
 	});
@@ -211,7 +211,7 @@ function evaluateAssertions(staticGates, s1, s2, s3, s4, s5) {
 	push(
 		'AC-01_parts_verify',
 		staticGates.partsPassed,
-		`verify-parts.py exit=${staticGates.partsExitCode}`,
+		`verify-parts-v2.py exit=${staticGates.partsExitCode}`,
 	);
 	push(
 		'AC-04_zero_cubism_webgl2',
@@ -283,7 +283,7 @@ function evaluateAssertions(staticGates, s1, s2, s3, s4, s5) {
 	);
 	push(
 		'AC-09_physics_scales_finite',
-		['0', '1', '2'].every((k) => s3.ac09[k]?.allFinite && s3.ac09[k]?.chainCount === 7) &&
+		['0', '1', '2'].every((k) => s3.ac09[k]?.allFinite && s3.ac09[k]?.chainCount === 11) &&
 			s3.ac09['0'].maxAbsDeg < 0.2,
 		`scale0=${s3.ac09['0']?.maxAbsDeg}, scale1=${s3.ac09['1']?.maxAbsDeg}, scale2=${s3.ac09['2']?.maxAbsDeg}`,
 	);

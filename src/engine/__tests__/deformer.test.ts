@@ -89,11 +89,11 @@ function assertAllFinite(parts: readonly EvaluatedPartMesh[]): void {
 	}
 }
 
-describe('deformer (2.5D procedural mesh evaluator)', () => {
+describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () => {
 	const manifest = loadRealRig();
 	const templates = createRigMeshTemplates(manifest);
 
-	it('produces AC-06 depth parallax ordering, opposite hair_back shift, and far-side narrowing at ParamAngleX=30', () => {
+	it('produces AC-06 depth parallax ordering, opposite ear/hair_back shift, nose foreground parallax, and far-side narrowing at ParamAngleX=30', () => {
 		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
 		const yawParams = { ...createDefaultParams(), ParamAngleX: 30 };
 		const yawFrame = evaluateRigMeshes(templates, yawParams);
@@ -105,12 +105,18 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 			return meanX(d.positions) - meanX(r.positions);
 		};
 
+		const noseShift = shiftOf('nose');
 		const bangsShift = shiftOf('hair_bangs');
 		const faceShift = shiftOf('face_base');
+		const earLShift = shiftOf('ear_L');
+		const earRShift = shiftOf('ear_R');
 		const backShift = shiftOf('hair_back');
 
+		expect(noseShift).toBeGreaterThan(faceShift);
 		expect(bangsShift).toBeGreaterThan(faceShift);
 		expect(faceShift).toBeGreaterThan(0);
+		expect(earLShift).toBeLessThan(0);
+		expect(earRShift).toBeLessThan(0);
 		expect(backShift).toBeLessThan(0);
 		expect(Math.sign(backShift)).toBe(-Math.sign(bangsShift));
 
@@ -121,28 +127,39 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 		const yawRightHalfWidth = getBBox(yawFace.positions).maxX - (faceAxisX + faceShift);
 		expect(yawRightHalfWidth).toBeLessThan(restRightHalfWidth);
 
-		const restLeftEye = restFrame.byId.get('eye_left_sclera')!;
-		const yawLeftEye = yawFrame.byId.get('eye_left_sclera')!;
-		const restEyeWidth = getBBox(restLeftEye.positions).maxX - getBBox(restLeftEye.positions).minX;
-		const yawEyeWidth = getBBox(yawLeftEye.positions).maxX - getBBox(yawLeftEye.positions).minX;
+		// ParamAngleX=+30 朝画面右转：画面右侧远侧眼为 eye_R_sclera
+		const restFarEye = restFrame.byId.get('eye_R_sclera')!;
+		const yawFarEye = yawFrame.byId.get('eye_R_sclera')!;
+		const restEyeWidth = getBBox(restFarEye.positions).maxX - getBBox(restFarEye.positions).minX;
+		const yawEyeWidth = getBBox(yawFarEye.positions).maxX - getBBox(yawFarEye.positions).minX;
 		expect(yawEyeWidth).toBeLessThan(restEyeWidth);
 	});
 
-	it('rotates head hierarchy by 30 deg (+/-0.5) and neck by ~5.4 deg at ParamAngleZ=30', () => {
+	it('rotates head hierarchy by 30 deg (+/-0.5) with neck FK translation and neck by ~5.4 deg at ParamAngleZ=30', () => {
 		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
 		const rollParams = { ...createDefaultParams(), ParamAngleZ: 30 };
 		const rollFrame = evaluateRigMeshes(templates, rollParams);
 
-		const headPivot = templates.headAxis;
-		expect(headPivot.x).toBeCloseTo(545.878, 3);
-		expect(headPivot.y).toBeCloseTo(338.253, 3);
+		// 头颈 FK: 歪头时 liveHeadPivot 随 neck 顶端平滑平移，避免头颈脱节
+		const fkDx = rollFrame.liveHeadPivot.x - restFrame.liveHeadPivot.x;
+		const fkDy = rollFrame.liveHeadPivot.y - restFrame.liveHeadPivot.y;
+		expect(Math.hypot(fkDx, fkDy)).toBeGreaterThan(1.0);
 
-		for (const id of ['face_base', 'hair_bangs', 'eye_left_iris']) {
+		const headPivot = templates.headAxis;
+		for (const id of ['face_base', 'hair_bangs', 'eye_L_iris', 'eye_R_iris']) {
 			const restPart = restFrame.byId.get(id)!;
 			const rollPart = rollFrame.byId.get(id)!;
+			expect(Math.abs((rollPart.worldRigid.angleRad * 180) / Math.PI - 30)).toBeLessThanOrEqual(
+				0.1,
+			);
+			const deShifted = new Float32Array(rollPart.positions.length);
+			for (let i = 0; i < rollPart.positions.length; i += 2) {
+				deShifted[i] = (rollPart.positions[i] ?? 0) - fkDx;
+				deShifted[i + 1] = (rollPart.positions[i + 1] ?? 0) - fkDy;
+			}
 			const angleDeg = measureRotationDegAroundPivot(
 				restPart.positions,
-				rollPart.positions,
+				deShifted,
 				headPivot.x,
 				headPivot.y,
 			);
@@ -152,46 +169,58 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 		const restNeck = restFrame.byId.get('neck')!;
 		const rollNeck = rollFrame.byId.get('neck')!;
 		const neckPivot = restNeck.part.pivot;
+		expect(Math.abs((rollNeck.worldRigid.angleRad * 180) / Math.PI - 5.4)).toBeLessThanOrEqual(
+			0.1,
+		);
 		const neckAngleDeg = measureRotationDegAroundPivot(
 			restNeck.positions,
 			rollNeck.positions,
 			neckPivot.x,
 			neckPivot.y,
 		);
-		expect(Math.abs(neckAngleDeg - 5.4)).toBeLessThanOrEqual(0.2);
+		expect(neckAngleDeg).toBeGreaterThanOrEqual(5.4);
+		expect(neckAngleDeg).toBeLessThanOrEqual(8.5);
 	});
 
-	it('squashes default mouth to closeCurve within <= 2.0 logical px and collapses eyes at eyeOpen=0', () => {
+	it('handles 7-layer jelly eye cross-fade (open / half / closed) and 5-layer AIUEO + pout mouth transitions', () => {
 		const defaultFrame = evaluateRigMeshes(templates, createDefaultParams());
-		const mouthEval = defaultFrame.byId.get('mouth')!;
-		const closeCurve = mouthEval.part.closeCurve!;
-		expect(closeCurve.length).toBeGreaterThanOrEqual(2);
+		// 静息态仅 mouth_closed 显影，其余口腔/嘟嘴隐藏
+		expect(defaultFrame.byId.get('mouth_closed')!.opacity).toBe(1);
+		expect(defaultFrame.byId.get('mouth_pout')!.opacity).toBe(0);
+		expect(defaultFrame.byId.get('mouth_cavity')!.opacity).toBe(0);
+		expect(defaultFrame.byId.get('mouth_tongue')!.opacity).toBe(0);
+		expect(defaultFrame.byId.get('mouth_teeth')!.opacity).toBe(0);
+		expect(defaultFrame.byId.get('mouth_lip_open')!.opacity).toBe(0);
 
-		let maxCenterDev = 0;
-		let maxVertDev = 0;
-		const cols = mouthEval.part.meshGrid.cols;
-		const rows = mouthEval.part.meshGrid.rows;
-		const stride = cols + 1;
-		for (let c = 0; c <= cols; c += 1) {
-			const topIdx = c * 2;
-			const botIdx = (rows * stride + c) * 2;
-			const x = mouthEval.positions[topIdx] ?? 0;
-			const yTop = mouthEval.positions[topIdx + 1] ?? 0;
-			const yBot = mouthEval.positions[botIdx + 1] ?? 0;
-			const midY = (yTop + yBot) * 0.5;
-			const curveY = sampleCurveY(closeCurve, x);
-			maxCenterDev = Math.max(maxCenterDev, Math.abs(midY - curveY));
-			maxVertDev = Math.max(maxVertDev, Math.abs(yTop - curveY), Math.abs(yBot - curveY));
-		}
-		expect(maxCenterDev).toBeLessThanOrEqual(0.05);
-		expect(maxVertDev).toBeLessThanOrEqual(2.0);
+		// O/U 嘟嘴小圆口：ParamMouthOpenY=0.45, ParamMouthForm=-0.75
+		const poutFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamMouthOpenY: 0.45,
+			ParamMouthForm: -0.75,
+		});
+		expect(poutFrame.byId.get('mouth_pout')!.opacity).toBeGreaterThan(0.95);
+		expect(poutFrame.byId.get('mouth_closed')!.opacity).toBe(0);
+		expect(poutFrame.byId.get('mouth_cavity')!.opacity).toBe(0);
 
+		// 大张口：ParamMouthOpenY=0.85, ParamMouthForm=0.4 -> 口腔/舌头/上齿/唇框全显影
+		const openMouthFrame = evaluateRigMeshes(templates, {
+			...createDefaultParams(),
+			ParamMouthOpenY: 0.85,
+			ParamMouthForm: 0.4,
+		});
+		expect(openMouthFrame.byId.get('mouth_closed')!.opacity).toBe(0);
+		expect(openMouthFrame.byId.get('mouth_cavity')!.opacity).toBe(1);
+		expect(openMouthFrame.byId.get('mouth_tongue')!.opacity).toBeGreaterThan(0.9);
+		expect(openMouthFrame.byId.get('mouth_teeth')!.opacity).toBeGreaterThan(0.9);
+		expect(openMouthFrame.byId.get('mouth_lip_open')!.opacity).toBe(1);
+
+		// 闭眼：eye_L/R_sclera 透明度归 0 且压至闭眼曲线，eye_L/R_closed 交叉淡入为 1
 		const closedEyeFrame = evaluateRigMeshes(templates, {
 			...createDefaultParams(),
 			ParamEyeLOpen: 0,
 			ParamEyeROpen: 0,
 		});
-		for (const scleraId of ['eye_left_sclera', 'eye_right_sclera'] as const) {
+		for (const scleraId of ['eye_L_sclera', 'eye_R_sclera'] as const) {
 			const sclera = closedEyeFrame.byId.get(scleraId)!;
 			const eyeCurve = sclera.part.eyeCloseCurve!;
 			expect(sclera.opacity).toBe(0);
@@ -201,37 +230,28 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 				expect(Math.abs(y - sampleCurveY(eyeCurve, x))).toBeLessThan(1e-4);
 			}
 		}
-		for (const lidId of ['eye_left_lid', 'eye_right_lid'] as const) {
-			const lid = closedEyeFrame.byId.get(lidId)!;
-			const box = getBBox(lid.positions);
-			expect(box.maxY - box.minY).toBeGreaterThan(2.0);
-			expect(lid.opacity).toBe(1);
+		for (const closedId of ['eye_L_closed', 'eye_R_closed'] as const) {
+			const closed = closedEyeFrame.byId.get(closedId)!;
+			expect(closed.visible).toBe(true);
+			expect(closed.opacity).toBe(1);
 		}
 
-		const smileClosedFrame = evaluateRigMeshes(templates, {
-			...createDefaultParams(),
-			ParamEyeLOpen: 0,
-			ParamEyeROpen: 0,
-			ParamEyeLSmile: 1,
-			ParamEyeRSmile: 1,
-		});
-		for (const lidId of ['eye_left_lid', 'eye_right_lid'] as const) {
-			const box = getBBox(smileClosedFrame.byId.get(lidId)!.positions);
-			expect(box.maxY - box.minY).toBeGreaterThan(2.0);
-		}
-
+		// 半睁眼 open=0.4：sclera 全显影（AC-07 48/48 眼白遮罩成立），closed 隐藏
 		const halfOpenFrame = evaluateRigMeshes(templates, {
 			...createDefaultParams(),
 			ParamEyeLOpen: 0.4,
 			ParamEyeROpen: 0.4,
 		});
-		expect(halfOpenFrame.byId.get('eye_left_sclera')!.opacity).toBe(1);
-		expect(halfOpenFrame.byId.get('eye_right_sclera')!.opacity).toBe(1);
+		expect(halfOpenFrame.byId.get('eye_L_sclera')!.opacity).toBe(1);
+		expect(halfOpenFrame.byId.get('eye_R_sclera')!.opacity).toBe(1);
+		expect(halfOpenFrame.byId.get('eye_L_closed')!.opacity).toBe(0);
+		expect(halfOpenFrame.byId.get('eye_R_closed')!.opacity).toBe(0);
 	});
 
 	it('anchors hair_back crown on extreme downward diagonals and keeps glasses pitch-aligned with eyes', () => {
 		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
 
+		const restBackMinY = getBBox(restFrame.byId.get('hair_back')!.positions).minY;
 		for (const yaw of [-30, 0, 30]) {
 			const downFrame = evaluateRigMeshes(templates, {
 				...createDefaultParams(),
@@ -239,16 +259,15 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 				ParamAngleY: -30,
 			});
 			const backMinY = getBBox(downFrame.byId.get('hair_back')!.positions).minY;
-			const sideMinY = Math.min(
-				getBBox(downFrame.byId.get('hair_side_left')!.positions).minY,
-				getBBox(downFrame.byId.get('hair_side_right')!.positions).minY,
-			);
-			expect(backMinY).toBeGreaterThanOrEqual(sideMinY - 4);
+			const bangsMinY = getBBox(downFrame.byId.get('hair_bangs')!.positions).minY;
+			// 低头时后发头顶跟随头部下沉，绝不反向飘离额头
+			expect(backMinY).toBeGreaterThan(restBackMinY + 5);
+			expect(Math.abs(backMinY - bangsMinY)).toBeLessThan(35);
 		}
 
 		const restEyeY =
-			(getBBox(restFrame.byId.get('eye_left_sclera')!.positions).minY +
-				getBBox(restFrame.byId.get('eye_left_sclera')!.positions).maxY) *
+			(getBBox(restFrame.byId.get('eye_L_sclera')!.positions).minY +
+				getBBox(restFrame.byId.get('eye_L_sclera')!.positions).maxY) *
 			0.5;
 		const restGlassesY =
 			(getBBox(restFrame.byId.get('glasses')!.positions).minY +
@@ -265,11 +284,11 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 				ParamAngleY: pitch,
 				ParamGlassesVisible: 1,
 			});
-			const eyeBox = getBBox(poseFrame.byId.get('eye_left_sclera')!.positions);
+			const eyeBox = getBBox(poseFrame.byId.get('eye_L_sclera')!.positions);
 			const glassesBox = getBBox(poseFrame.byId.get('glasses')!.positions);
 			const eyeShiftY = (eyeBox.minY + eyeBox.maxY) * 0.5 - restEyeY;
 			const glassesShiftY = (glassesBox.minY + glassesBox.maxY) * 0.5 - restGlassesY;
-			expect(Math.abs(glassesShiftY - eyeShiftY)).toBeLessThan(3.0);
+			expect(Math.abs(glassesShiftY - eyeShiftY)).toBeLessThan(3.5);
 		}
 
 		const yaw30Frame = evaluateRigMeshes(templates, {
@@ -281,8 +300,8 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 			meanX(yaw30Frame.byId.get('glasses')!.positions) -
 			meanX(restFrame.byId.get('glasses')!.positions);
 		const eyeShiftX =
-			meanX(yaw30Frame.byId.get('eye_left_sclera')!.positions) -
-			meanX(restFrame.byId.get('eye_left_sclera')!.positions);
+			meanX(yaw30Frame.byId.get('eye_L_sclera')!.positions) -
+			meanX(restFrame.byId.get('eye_L_sclera')!.positions);
 		expect(glassesShiftX).toBeGreaterThan(eyeShiftX);
 	});
 
@@ -314,7 +333,12 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 		expect(defW / restW).toBeCloseTo(1, 5);
 		expect(defH / restH).toBeCloseTo(1, 5);
 		expect(defDiag / restDiag).toBeCloseTo(1, 5);
-		expect(Math.hypot((defClip.positions[0] ?? 0) - (restClip.positions[0] ?? 0), (defClip.positions[1] ?? 1) - (restClip.positions[1] ?? 1))).toBeGreaterThan(5);
+		expect(
+			Math.hypot(
+				(defClip.positions[0] ?? 0) - (restClip.positions[0] ?? 0),
+				(defClip.positions[1] ?? 1) - (restClip.positions[1] ?? 1),
+			),
+		).toBeGreaterThan(5);
 	});
 
 	it('uses deformer.depth instead of part.depth and moves positive Y upward', () => {
@@ -340,29 +364,30 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 		expect(meanX(altTorso.positions)).toBeCloseTo(meanX(baseTorso.positions), 5);
 	});
 
-	it('inherits only parent rigid translate+rotate (not parent scale or parallax) and extends curves past endpoints', () => {
+	it('couples head smoothly to torso/neck via Body->Neck->Head FK and extends curves past endpoints', () => {
 		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
 		const breathFrame = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamBreath: 1 });
 
 		const restFace = getBBox(restFrame.byId.get('face_base')!.positions);
 		const breathFace = getBBox(breathFrame.byId.get('face_base')!.positions);
-		expect(breathFace.minY - restFace.minY).toBeCloseTo(-3.2, 4);
-		expect(breathFace.maxX - breathFace.minX).toBeCloseTo(restFace.maxX - restFace.minX, 4);
-		expect(breathFace.maxY - breathFace.minY).toBeCloseTo(restFace.maxY - restFace.minY, 4);
+		expect(breathFace.minY - restFace.minY).toBeLessThan(-1.5);
+		expect(breathFace.maxX - breathFace.minX).toBeCloseTo(restFace.maxX - restFace.minX, 3);
+		expect(breathFace.maxY - breathFace.minY).toBeCloseTo(restFace.maxY - restFace.minY, 3);
 
+		// 统一 Body->Neck->Head FK：身体转向时，liveHeadPivot 随 neck 顶端平滑平移，脸部无撕裂且保持刚体尺度
 		const bodyYawFrame = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamBodyAngleX: 10 });
 		const bodyYawFace = getBBox(bodyYawFrame.byId.get('face_base')!.positions);
-		expect(bodyYawFace.minX).toBeCloseTo(restFace.minX, 4);
-		expect(bodyYawFace.maxX).toBeCloseTo(restFace.maxX, 4);
+		expect(bodyYawFrame.liveHeadPivot.x).toBeGreaterThan(restFrame.liveHeadPivot.x);
+		expect(bodyYawFace.maxX - bodyYawFace.minX).toBeCloseTo(restFace.maxX - restFace.minX, 3);
 
-		const mouthCurve = restFrame.byId.get('mouth')!.part.closeCurve!;
-		expect(sampleCurveY(mouthCurve, mouthCurve[0]![0] - 50)).toBe(mouthCurve[0]![1]);
-		expect(sampleCurveY(mouthCurve, mouthCurve[mouthCurve.length - 1]![0] + 50)).toBe(
-			mouthCurve[mouthCurve.length - 1]![1],
+		const eyeCurve = restFrame.byId.get('eye_L_sclera')!.part.eyeCloseCurve!;
+		expect(sampleCurveY(eyeCurve, eyeCurve[0]![0] - 50)).toBe(eyeCurve[0]![1]);
+		expect(sampleCurveY(eyeCurve, eyeCurve[eyeCurve.length - 1]![0] + 50)).toBe(
+			eyeCurve[eyeCurve.length - 1]![1],
 		);
 	});
 
-	it('keeps all AC-03 extreme poses finite with neck overlapping face_base', () => {
+	it('keeps all AC-03 extreme poses finite with all 42 parts and neck overlapping face_base', () => {
 		const extremeCases: Partial<Record<ModelParamId, number>>[] = [
 			{ ParamAngleX: -30 },
 			{ ParamAngleX: 30 },
@@ -380,7 +405,7 @@ describe('deformer (2.5D procedural mesh evaluator)', () => {
 
 		for (const overrides of extremeCases) {
 			const frame = evaluateRigMeshes(templates, { ...createDefaultParams(), ...overrides });
-			expect(frame.parts).toHaveLength(25);
+			expect(frame.parts).toHaveLength(42);
 			assertAllFinite(frame.parts);
 
 			const neckBox = getBBox(frame.byId.get('neck')!.positions);

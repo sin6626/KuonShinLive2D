@@ -18,6 +18,7 @@ import {
 	createPhysicsState,
 	injectPhysicsImpulse,
 	readPhysicsAngles,
+	readPhysicsFrameSnapshot,
 	stepPhysics,
 	type PhysicsSolverState,
 } from './physics.ts';
@@ -417,8 +418,9 @@ class Live2DEngineImpl implements Live2DEngine {
 
 	private ensureEvaluatedFrame(): EvaluatedRigFrame | null {
 		if (!this.templates || !this.mixer) return null;
-		const angles = this.physics ? readPhysicsAngles(this.physics) : {};
-		const frame = evaluateRigMeshes(this.templates, this.mixer.getCurrentParams(), angles);
+		const snapshot = this.physics ? readPhysicsFrameSnapshot(this.physics) : undefined;
+		const angles = snapshot ? snapshot.angles : {};
+		const frame = evaluateRigMeshes(this.templates, this.mixer.getCurrentParams(), angles, snapshot);
 		this.lastEvaluatedFrame = frame;
 		return frame;
 	}
@@ -436,11 +438,17 @@ class Live2DEngineImpl implements Live2DEngine {
 		}
 
 		const physicsAngles = stepPhysics(this.physics, dtSec, stepResult.params, scale);
+		const physicsSnapshot = readPhysicsFrameSnapshot(this.physics);
 		this.renderer.syncCanvasSize();
 		const { width, height } = this.renderer.getViewportCssSize();
 		this.camera.step(frameNowMs);
 		const cameraTransform = this.camera.computeTransform(width, height);
-		const frame = evaluateRigMeshes(this.templates, stepResult.params, physicsAngles);
+		const frame = evaluateRigMeshes(
+			this.templates,
+			stepResult.params,
+			physicsAngles,
+			physicsSnapshot,
+		);
 		this.lastEvaluatedFrame = frame;
 
 		if (!this.renderer.isContextLost()) {
@@ -449,6 +457,10 @@ class Live2DEngineImpl implements Live2DEngine {
 				cameraTransform,
 				{ left: stepResult.params.ParamEyeLOpen, right: stepResult.params.ParamEyeROpen },
 				this.debugIrisMask,
+				{
+					yawNorm: stepResult.params.ParamAngleX / 30,
+					pitchNorm: stepResult.params.ParamAngleY / 30,
+				},
 			);
 			this.renderer.recordFrameTimestamp(frameNowMs);
 			this.camera.markFirstFrameRendered();
@@ -472,6 +484,10 @@ class Live2DEngineImpl implements Live2DEngine {
 			cameraTransform,
 			{ left: params.ParamEyeLOpen, right: params.ParamEyeROpen },
 			this.debugIrisMask,
+			{
+				yawNorm: params.ParamAngleX / 30,
+				pitchNorm: params.ParamAngleY / 30,
+			},
 		);
 	}
 
@@ -489,8 +505,12 @@ class Live2DEngineImpl implements Live2DEngine {
 		}
 		const params = this.mixer.getCurrentParams();
 		const eyeOpen = { left: params.ParamEyeLOpen, right: params.ParamEyeROpen };
+		const headAngles = {
+			yawNorm: params.ParamAngleX / 30,
+			pitchNorm: params.ParamAngleY / 30,
+		};
 		const result = this.renderer.sampleIrisMask(frame, cameraTransform, eyeOpen);
-		this.renderer.renderFrame(frame, cameraTransform, eyeOpen, this.debugIrisMask);
+		this.renderer.renderFrame(frame, cameraTransform, eyeOpen, this.debugIrisMask, headAngles);
 		return result;
 	}
 

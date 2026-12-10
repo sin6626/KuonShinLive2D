@@ -1,4 +1,15 @@
+import {
+	createFaceContourSurface4x4,
+	createHairBackWaveSurface4x4,
+	createTorsoBreathSurface4x4,
+	evalBezierPath1D,
+	evalBezierSurface4x4,
+	evalBrowCurve1D,
+	evalMouthCurve1D,
+	evalUpperLashArc1D,
+} from './bezier-warp.ts';
 import { MODEL_PARAM_IDS, MODEL_PARAM_RANGES, VIRTUAL_NODES } from './constants.ts';
+import type { EyeJellyOffsets, PhysicsFrameSnapshot } from './physics.ts';
 import type {
 	ModelParamId,
 	Point2D,
@@ -9,19 +20,24 @@ import type {
 } from './types.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
-const PARALLAX_GAIN_X = 1.6;
-const PARALLAX_GAIN_Y = 1.4;
-const CYLINDER_ASYM_X = 0.35;
-const CYLINDER_ASYM_Y = 0.18;
-const PHYSICS_ARC_COMP = 0.12;
-const EYE_LID_DEFAULT_MIN_THICKNESS = 0.14;
-const SCLERA_FADE_END_OPEN = 0.02;
-const SCLERA_FADE_START_OPEN = 0.12;
-const GLASSES_MAX_DEPTH_X = 0.44;
-const GLASSES_DEPTH_Y = 0.27;
-const HAIR_BACK_CROWN_DEPTH_X = 0.22;
-const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.30;
-const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.18;
+const PARALLAX_GAIN_X = 1.45;
+const PARALLAX_GAIN_Y = 1.25;
+const CYLINDER_ASYM_X = 0.32;
+const CYLINDER_ASYM_Y = 0.16;
+const PHYSICS_ARC_COMP = 0.11;
+
+const EYE_FADE_LOW = 0.08;
+const EYE_FADE_HIGH = 0.18;
+const EYE_CLOSED_FADE_HIGH = 0.18;
+const GLASSES_MAX_DEPTH_X = 0.38;
+const GLASSES_DEPTH_Y = 0.25;
+const NOSE_DEPTH_X = 0.36;
+const NOSE_DEPTH_Y = 0.25;
+const EAR_DEPTH_X = -0.22;
+const EAR_DEPTH_Y = 0.12;
+const HAIR_BACK_CROWN_DEPTH_X = 0.20;
+const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.28;
+const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.16;
 const HAIR_BACK_UP_CROWN_DEPTH_Y = -0.04;
 
 export interface RigidTransform2D {
@@ -50,6 +66,7 @@ export interface RigMeshTemplates {
 	readonly headRadius: number;
 	readonly bodyRadius: number;
 	readonly maxAngleDegByChain: ReadonlyMap<string, number>;
+	readonly mouthAnchor: RigPivot;
 }
 
 export interface EvaluatedPartMesh {
@@ -65,6 +82,7 @@ export interface EvaluatedPartMesh {
 export interface EvaluatedRigFrame {
 	readonly parts: readonly EvaluatedPartMesh[];
 	readonly byId: ReadonlyMap<string, EvaluatedPartMesh>;
+	readonly liveHeadPivot: RigPivot;
 }
 
 const IDENTITY_RIGID: RigidTransform2D = { tx: 0, ty: 0, angleRad: 0 };
@@ -84,12 +102,9 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
+	if (edge0 === edge1) return x < edge0 ? 0 : 1;
 	const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
 	return t * t * (3 - 2 * t);
-}
-
-function isEyeLidPart(partId: string): boolean {
-	return partId === 'eye_left_lid' || partId === 'eye_right_lid';
 }
 
 export function createDefaultParams(): Record<ModelParamId, number> {
@@ -116,42 +131,48 @@ function makeRigidAroundPivot(
 	};
 }
 
-function composeRigid(parent: RigidTransform2D, local: RigidTransform2D): RigidTransform2D {
+function composeRigid(parent: RigidTransform2D, child: RigidTransform2D): RigidTransform2D {
 	const c = Math.cos(parent.angleRad);
 	const s = Math.sin(parent.angleRad);
 	return {
-		tx: local.tx * c - local.ty * s + parent.tx,
-		ty: local.tx * s + local.ty * c + parent.ty,
-		angleRad: parent.angleRad + local.angleRad,
+		tx: parent.tx + child.tx * c - child.ty * s,
+		ty: parent.ty + child.tx * s + child.ty * c,
+		angleRad: parent.angleRad + child.angleRad,
 	};
 }
 
-function applyRigidToPositions(positions: Float32Array, transform: RigidTransform2D): void {
-	if (transform.angleRad === 0 && transform.tx === 0 && transform.ty === 0) return;
-	const c = Math.cos(transform.angleRad);
-	const s = Math.sin(transform.angleRad);
-	const { tx, ty } = transform;
+function applyRigidToPositions(positions: Float32Array, rigid: RigidTransform2D): void {
+	if (
+		Math.abs(rigid.tx) <= 1e-7 &&
+		Math.abs(rigid.ty) <= 1e-7 &&
+		Math.abs(rigid.angleRad) <= 1e-7
+	) {
+		return;
+	}
+	const c = Math.cos(rigid.angleRad);
+	const s = Math.sin(rigid.angleRad);
 	for (let i = 0; i < positions.length; i += 2) {
 		const x = positions[i] ?? 0;
 		const y = positions[i + 1] ?? 0;
-		positions[i] = x * c - y * s + tx;
-		positions[i + 1] = x * s + y * c + ty;
+		positions[i] = x * c - y * s + rigid.tx;
+		positions[i + 1] = x * s + y * c + rigid.ty;
 	}
 }
 
 export function sampleCurveY(curve: readonly Point2D[], x: number): number {
-	const first = curve[0];
-	const last = curve[curve.length - 1];
-	if (!first || !last) return 0;
-	if (x <= first[0]) return first[1];
+	const len = curve.length;
+	if (len === 0) return 0;
+	const first = curve[0]!;
+	if (len === 1 || x <= first[0]) return first[1];
+	const last = curve[len - 1]!;
 	if (x >= last[0]) return last[1];
-	for (let i = 0; i < curve.length - 1; i += 1) {
-		const a = curve[i];
-		const b = curve[i + 1];
-		if (!a || !b) continue;
+
+	for (let i = 0; i < len - 1; i += 1) {
+		const a = curve[i]!;
+		const b = curve[i + 1]!;
 		if (x >= a[0] && x <= b[0]) {
 			const span = b[0] - a[0];
-			if (span <= 1e-6) return a[1];
+			if (Math.abs(span) <= 1e-7) return a[1];
 			const t = (x - a[0]) / span;
 			return a[1] + (b[1] - a[1]) * t;
 		}
@@ -166,25 +187,37 @@ function sampleGridPoint(
 	u: number,
 	v: number,
 ): [number, number] {
-	const cu = clamp(u, 0, 1) * cols;
-	const cv = clamp(v, 0, 1) * rows;
-	const c0 = Math.min(cols - 1, Math.floor(cu));
-	const r0 = Math.min(rows - 1, Math.floor(cv));
-	const fu = cu - c0;
-	const fv = cv - r0;
+	const fu = clamp(u, 0, 1) * cols;
+	const fv = clamp(v, 0, 1) * rows;
+	const c0 = Math.min(cols - 1, Math.floor(fu));
+	const r0 = Math.min(rows - 1, Math.floor(fv));
+	const c1 = c0 + 1;
+	const r1 = r0 + 1;
+	const tu = fu - c0;
+	const tv = fv - r0;
 	const stride = cols + 1;
 
 	const i00 = (r0 * stride + c0) * 2;
-	const i10 = (r0 * stride + c0 + 1) * 2;
-	const i01 = ((r0 + 1) * stride + c0) * 2;
-	const i11 = ((r0 + 1) * stride + c0 + 1) * 2;
+	const i10 = (r0 * stride + c1) * 2;
+	const i01 = (r1 * stride + c0) * 2;
+	const i11 = (r1 * stride + c1) * 2;
 
-	const x0 = (positions[i00] ?? 0) * (1 - fu) + (positions[i10] ?? 0) * fu;
-	const x1 = (positions[i01] ?? 0) * (1 - fu) + (positions[i11] ?? 0) * fu;
-	const y0 = (positions[i00 + 1] ?? 0) * (1 - fu) + (positions[i10 + 1] ?? 0) * fu;
-	const y1 = (positions[i01 + 1] ?? 0) * (1 - fu) + (positions[i11 + 1] ?? 0) * fu;
+	const w00 = (1 - tu) * (1 - tv);
+	const w10 = tu * (1 - tv);
+	const w01 = (1 - tu) * tv;
+	const w11 = tu * tv;
 
-	return [x0 * (1 - fv) + x1 * fv, y0 * (1 - fv) + y1 * fv];
+	const x =
+		(positions[i00] ?? 0) * w00 +
+		(positions[i10] ?? 0) * w10 +
+		(positions[i01] ?? 0) * w01 +
+		(positions[i11] ?? 0) * w11;
+	const y =
+		(positions[i00 + 1] ?? 0) * w00 +
+		(positions[i10 + 1] ?? 0) * w10 +
+		(positions[i01 + 1] ?? 0) * w01 +
+		(positions[i11 + 1] ?? 0) * w11;
+	return [x, y];
 }
 
 function sampleGridTangentU(
@@ -195,49 +228,48 @@ function sampleGridTangentU(
 	v: number,
 ): [number, number] {
 	const eps = 1 / Math.max(cols * 2, 4);
-	const uA = clamp(u - eps, 0, 1);
-	const uB = clamp(u + eps, 0, 1);
-	const a = sampleGridPoint(positions, cols, rows, uA, v);
-	const b = sampleGridPoint(positions, cols, rows, uB, v);
-	return [b[0] - a[0], b[1] - a[1]];
+	const pA = sampleGridPoint(positions, cols, rows, clamp(u - eps, 0, 1), v);
+	const pB = sampleGridPoint(positions, cols, rows, clamp(u + eps, 0, 1), v);
+	return [pB[0] - pA[0], pB[1] - pA[1]];
 }
 
 function buildPartTemplate(part: RigPart): PartMeshTemplate {
-	const { cols, rows } = part.meshGrid;
+	const cols = part.meshGrid.cols;
+	const rows = part.meshGrid.rows;
 	const vertexCount = (cols + 1) * (rows + 1);
 	const restPositions = new Float32Array(vertexCount * 2);
 	const uvs = new Float32Array(vertexCount * 2);
-	const indices = new Uint16Array(cols * rows * 6);
 
-	let vIdx = 0;
+	let ptr = 0;
 	for (let r = 0; r <= rows; r += 1) {
 		const v = r / rows;
 		const y = part.bounds.y + v * part.bounds.height;
 		for (let c = 0; c <= cols; c += 1) {
 			const u = c / cols;
 			const x = part.bounds.x + u * part.bounds.width;
-			restPositions[vIdx] = x;
-			restPositions[vIdx + 1] = y;
-			uvs[vIdx] = u;
-			uvs[vIdx + 1] = v;
-			vIdx += 2;
+			restPositions[ptr] = x;
+			restPositions[ptr + 1] = y;
+			uvs[ptr] = u;
+			uvs[ptr + 1] = v;
+			ptr += 2;
 		}
 	}
 
+	const indices = new Uint16Array(cols * rows * 6);
+	let iPtr = 0;
 	const stride = cols + 1;
-	let iIdx = 0;
 	for (let r = 0; r < rows; r += 1) {
 		for (let c = 0; c < cols; c += 1) {
-			const tl = r * stride + c;
-			const tr = tl + 1;
-			const bl = (r + 1) * stride + c;
-			const br = bl + 1;
-			indices[iIdx++] = tl;
-			indices[iIdx++] = bl;
-			indices[iIdx++] = tr;
-			indices[iIdx++] = tr;
-			indices[iIdx++] = bl;
-			indices[iIdx++] = br;
+			const a = r * stride + c;
+			const b = a + 1;
+			const d = (r + 1) * stride + c;
+			const e = d + 1;
+			indices[iPtr++] = a;
+			indices[iPtr++] = d;
+			indices[iPtr++] = b;
+			indices[iPtr++] = b;
+			indices[iPtr++] = d;
+			indices[iPtr++] = e;
 		}
 	}
 
@@ -261,11 +293,10 @@ function sortTopologically(manifest: RigManifest): readonly RigPart[] {
 		visited.add(part.id);
 		const parentId = part.parentId;
 		if (parentId === 'head_root') {
-			const headParentId = VIRTUAL_NODES.head_root.parentId;
-			if (headParentId) {
-				const torso = byId.get(headParentId);
-				if (torso) visit(torso);
-			}
+			const torso = byId.get('torso');
+			if (torso) visit(torso);
+			const neck = byId.get('neck');
+			if (neck) visit(neck);
 		} else {
 			const parent = byId.get(parentId);
 			if (parent) visit(parent);
@@ -294,6 +325,14 @@ export function createRigMeshTemplates(manifest: RigManifest): RigMeshTemplates 
 		throw new Error('RigManifest must include face_base and torso for virtual node axes');
 	}
 
+	const mouthCavity = byId.get('mouth_cavity')?.part ?? byId.get('mouth_closed')?.part;
+	const mouthAnchor: RigPivot = mouthCavity
+		? {
+				x: mouthCavity.bounds.x + mouthCavity.bounds.width * 0.5,
+				y: mouthCavity.bounds.y + mouthCavity.bounds.height * 0.36,
+		  }
+		: { x: faceBase.pivot.x, y: faceBase.bounds.y + faceBase.bounds.height * 0.85 };
+
 	const maxAngleDegByChain = new Map<string, number>();
 	for (const chain of manifest.physicsChains) {
 		maxAngleDegByChain.set(chain.id, chain.maxAngleDeg);
@@ -308,6 +347,7 @@ export function createRigMeshTemplates(manifest: RigManifest): RigMeshTemplates 
 		headRadius: faceBase.bounds.width * 0.5,
 		bodyRadius: torso.bounds.width * 0.5,
 		maxAngleDegByChain,
+		mouthAnchor,
 	};
 }
 
@@ -317,25 +357,302 @@ function getPartCurve(part: RigPart, curveRef?: string): readonly Point2D[] | un
 	return undefined;
 }
 
-function computePhysicsShiftAtUv(
+function computeMultiSegmentPhysicsShift(
 	deformer: Extract<RigDeformer, { readonly type: 'physicsBend' }>,
 	u: number,
 	v: number,
 	templates: RigMeshTemplates,
 	physicsAngles: Readonly<Record<string, number>>,
+	segmentMap?: Readonly<Record<string, readonly [number, number, number]>>,
 ): [number, number] {
-	const angleDeg = physicsAngles[deformer.chainId] ?? 0;
 	const maxAngle = templates.maxAngleDegByChain.get(deformer.chainId) ?? 20;
-	if (Math.abs(angleDeg) <= 1e-6 || maxAngle <= 0) return [0, 0];
-	const ratio = clamp(angleDeg / maxAngle, -1, 1);
+	if (maxAngle <= 0) return [0, 0];
 	const coord = deformer.uvAxis === 'u' ? u : v;
-	const t = deformer.invertUv ? 1 - coord : coord;
+	const t = clamp(deformer.invertUv ? 1 - coord : coord, 0, 1);
+	const segs = segmentMap?.[deformer.chainId];
+	if (segs) {
+		const r0 = clamp(segs[0] / maxAngle, -1, 1);
+		const r1 = clamp(segs[1] / maxAngle, -1, 1);
+		const r2 = clamp(segs[2] / maxAngle, -1, 1);
+		if (Math.abs(r0) <= 1e-6 && Math.abs(r1) <= 1e-6 && Math.abs(r2) <= 1e-6) {
+			return [0, 0];
+		}
+		const shiftRatio = evalBezierPath1D(t, 0, r0 * 0.34, r1 * 0.72, r2);
+		const arcSign = deformer.invertUv ? 1 : -1;
+		return [
+			shiftRatio * deformer.maxShiftPx,
+			arcSign * Math.abs(shiftRatio) * Math.abs(deformer.maxShiftPx) * PHYSICS_ARC_COMP,
+		];
+	}
+	const angleDeg = physicsAngles[deformer.chainId] ?? 0;
+	if (Math.abs(angleDeg) <= 1e-6) return [0, 0];
+	const ratio = clamp(angleDeg / maxAngle, -1, 1);
 	const w = t * t;
 	const arcSign = deformer.invertUv ? 1 : -1;
 	return [
 		ratio * deformer.maxShiftPx * w,
 		arcSign * Math.abs(ratio) * Math.abs(deformer.maxShiftPx) * PHYSICS_ARC_COMP * w,
 	];
+}
+
+function computeMouthWeights(params: Readonly<Record<ModelParamId, number>>): {
+	readonly closedAlpha: number;
+	readonly openSuiteAlpha: number;
+	readonly poutAlpha: number;
+	readonly openY: number;
+	readonly form: number;
+} {
+	const openY = clamp(params.ParamMouthOpenY, 0, 1);
+	const form = clamp(params.ParamMouthForm, -1, 1);
+	const openBlend = smoothstep(0.08, 0.18, openY);
+	const poutForm = smoothstep(-0.30, -0.46, form);
+	const poutAlpha = openBlend * poutForm;
+	const closedAlpha = 1 - openBlend;
+	const openSuiteAlpha = openBlend * (1 - poutForm);
+	return { closedAlpha, openSuiteAlpha, poutAlpha, openY, form };
+}
+
+function resolveOpacity(part: RigPart, params: Readonly<Record<ModelParamId, number>>): number {
+	if (part.opacityParam) {
+		return clamp(params[part.opacityParam], 0, 1);
+	}
+	const id = part.id;
+	if (id === 'eye_L_sclera' || id === 'eye_L_lashes_upper') {
+		const open = clamp(params.ParamEyeROpen, 0, 1);
+		return smoothstep(EYE_FADE_LOW, EYE_FADE_HIGH, open);
+	}
+	if (id === 'eye_R_sclera' || id === 'eye_R_lashes_upper') {
+		const open = clamp(params.ParamEyeLOpen, 0, 1);
+		return smoothstep(EYE_FADE_LOW, EYE_FADE_HIGH, open);
+	}
+	if (id === 'eye_L_iris' || id === 'eye_L_highlights') {
+		const open = clamp(params.ParamEyeROpen, 0, 1);
+		return open <= EYE_FADE_LOW ? 0 : 1;
+	}
+	if (id === 'eye_R_iris' || id === 'eye_R_highlights') {
+		const open = clamp(params.ParamEyeLOpen, 0, 1);
+		return open <= EYE_FADE_LOW ? 0 : 1;
+	}
+	if (id === 'eye_L_closed') {
+		const open = clamp(params.ParamEyeROpen, 0, 1);
+		return 1 - smoothstep(EYE_FADE_LOW, EYE_CLOSED_FADE_HIGH, open);
+	}
+	if (id === 'eye_R_closed') {
+		const open = clamp(params.ParamEyeLOpen, 0, 1);
+		return 1 - smoothstep(EYE_FADE_LOW, EYE_CLOSED_FADE_HIGH, open);
+	}
+
+	if (
+		id === 'mouth_closed' ||
+		id === 'mouth_cavity' ||
+		id === 'mouth_tongue' ||
+		id === 'mouth_teeth' ||
+		id === 'mouth_lip_open' ||
+		id === 'mouth_pout'
+	) {
+		const m = computeMouthWeights(params);
+		if (id === 'mouth_closed') return m.closedAlpha;
+		if (id === 'mouth_pout') return m.poutAlpha;
+		return m.openSuiteAlpha;
+	}
+
+	return part.defaultVisible ? 1 : 0;
+}
+
+function applySpecializedPreParallaxWarp(
+	positions: Float32Array,
+	uvs: Float32Array,
+	part: RigPart,
+	templates: RigMeshTemplates,
+	params: Readonly<Record<ModelParamId, number>>,
+	physicsAngles: Readonly<Record<string, number>>,
+	segmentMap: Readonly<Record<string, readonly [number, number, number]>> | undefined,
+	eyeJelly: EyeJellyOffsets | undefined,
+): void {
+	const id = part.id;
+	const yawNorm = clamp(params.ParamAngleX / 30, -1, 1);
+	const pitchNorm = clamp(params.ParamAngleY / 30, -1, 1);
+	const bodyYawNorm = clamp(params.ParamBodyAngleX / 10, -1, 1);
+	const bodyPitchNorm = clamp(params.ParamBodyAngleY / 10, -1, 1);
+	const breath = clamp(params.ParamBreath, 0, 1);
+
+	if (id === 'torso') {
+		const grid = createTorsoBreathSurface4x4(
+			bodyYawNorm,
+			bodyPitchNorm,
+			breath,
+			part.bounds.width,
+			part.bounds.height,
+		);
+		for (let i = 0; i < positions.length; i += 2) {
+			const [ox, oy] = evalBezierSurface4x4(uvs[i] ?? 0.5, uvs[i + 1] ?? 0.5, grid.ctrlX, grid.ctrlY);
+			positions[i] = (positions[i] ?? 0) + ox;
+			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
+		}
+		return;
+	}
+
+	if (id === 'neck') {
+		const rollRad = (params.ParamAngleZ / 30) * 5.2 * DEG_TO_RAD;
+		const headBendX = yawNorm * 5.0 + bodyYawNorm * 2.2;
+		const headBendY = -pitchNorm * 2.4;
+		for (let i = 0; i < positions.length; i += 2) {
+			const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+			const topWeight = (1 - v) * (1 - v);
+			const x = positions[i] ?? 0;
+			const y = positions[i + 1] ?? 0;
+			const rx = x - part.pivot.x;
+			const ry = y - part.pivot.y;
+			const a = rollRad * topWeight;
+			const c = Math.cos(a);
+			const s = Math.sin(a);
+			positions[i] = part.pivot.x + rx * c - ry * s + headBendX * topWeight;
+			positions[i + 1] = part.pivot.y + rx * s + ry * c + headBendY * topWeight;
+		}
+		return;
+	}
+
+	if (id === 'face_base') {
+		if (Math.abs(yawNorm) <= 1e-5 && Math.abs(pitchNorm) <= 1e-5) return;
+		const grid = createFaceContourSurface4x4(yawNorm, pitchNorm, part.bounds.width, part.bounds.height);
+		for (let i = 0; i < positions.length; i += 2) {
+			const [ox, oy] = evalBezierSurface4x4(uvs[i] ?? 0.5, uvs[i + 1] ?? 0.5, grid.ctrlX, grid.ctrlY);
+			positions[i] = (positions[i] ?? 0) + ox;
+			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
+		}
+		return;
+	}
+
+	if (id === 'hair_back') {
+		const segs = segmentMap?.hair_back;
+		if (!segs) return;
+		const maxAngle = templates.maxAngleDegByChain.get('hair_back') ?? 20;
+		const grid = createHairBackWaveSurface4x4(segs, 10, maxAngle);
+		for (let i = 0; i < positions.length; i += 2) {
+			const [ox, oy] = evalBezierSurface4x4(uvs[i] ?? 0.5, uvs[i + 1] ?? 0.5, grid.ctrlX, grid.ctrlY);
+			positions[i] = (positions[i] ?? 0) + ox;
+			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_closed' || id === 'eye_R_closed') {
+		const smile = clamp(id === 'eye_L_closed' ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		if (smile <= 1e-4) return;
+		const liftY = -3.2 * smile;
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i + 1] = (positions[i + 1] ?? 0) + liftY;
+		}
+		return;
+	}
+
+	if (id === 'brow_L' || id === 'brow_R') {
+		const isScreenLeft = id === 'brow_L';
+		const browY = isScreenLeft ? params.ParamBrowRY : params.ParamBrowLY;
+		const browAngle = isScreenLeft ? params.ParamBrowRAngle : params.ParamBrowLAngle;
+		if (Math.abs(browY) <= 1e-5 && Math.abs(browAngle) <= 1e-5) return;
+		for (let i = 0; i < positions.length; i += 2) {
+			const dy = evalBrowCurve1D(uvs[i] ?? 0.5, isScreenLeft, browY, browAngle);
+			positions[i + 1] = (positions[i + 1] ?? 0) + dy;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_lashes_upper' || id === 'eye_R_lashes_upper') {
+		const isScreenLeft = id === 'eye_L_lashes_upper';
+		const open = clamp(isScreenLeft ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const smile = clamp(isScreenLeft ? params.ParamEyeRSmile : params.ParamEyeLSmile, 0, 1);
+		const jelly = isScreenLeft ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
+		const wingLag = (jelly?.[1] ?? 0) * 0.85;
+		for (let i = 0; i < positions.length; i += 2) {
+			const dy = evalUpperLashArc1D(uvs[i] ?? 0.5, isScreenLeft, open, smile, wingLag);
+			positions[i + 1] = (positions[i + 1] ?? 0) + dy;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_crease' || id === 'eye_R_crease') {
+		const open = clamp(id === 'eye_L_crease' ? params.ParamEyeROpen : params.ParamEyeLOpen, 0, 1);
+		const drop = (1 - open) * 3.6;
+		if (Math.abs(drop) <= 1e-5) return;
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i + 1] = (positions[i + 1] ?? 0) + drop;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_iris' || id === 'eye_R_iris') {
+		const jelly = id === 'eye_L_iris' ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
+		if (!jelly) return;
+		const ox = jelly[0] * 0.3;
+		const oy = jelly[1] * 0.3;
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i] = (positions[i] ?? 0) + ox;
+			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
+		}
+		return;
+	}
+
+	if (id === 'eye_L_highlights' || id === 'eye_R_highlights') {
+		const jelly = id === 'eye_L_highlights' ? eyeJelly?.screenLeft : eyeJelly?.screenRight;
+		if (!jelly) return;
+		const ox = jelly[0];
+		const oy = jelly[1];
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i] = (positions[i] ?? 0) + ox;
+			positions[i + 1] = (positions[i + 1] ?? 0) + oy;
+		}
+		return;
+	}
+
+	if (id === 'mouth_closed') {
+		const form = clamp(params.ParamMouthForm, -1, 1);
+		if (Math.abs(form) <= 1e-5) return;
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i + 1] = (positions[i + 1] ?? 0) + evalMouthCurve1D(uvs[i] ?? 0.5, form, 0);
+		}
+		return;
+	}
+
+	if (id === 'mouth_pout') {
+		const openY = clamp(params.ParamMouthOpenY, 0, 1);
+		const sx = 0.65 + 0.40 * openY;
+		const sy = 0.55 + 0.50 * openY;
+		const { x: px, y: py } = templates.mouthAnchor;
+		for (let i = 0; i < positions.length; i += 2) {
+			positions[i] = px + ((positions[i] ?? 0) - px) * sx;
+			positions[i + 1] = py + ((positions[i + 1] ?? 0) - py) * sy;
+		}
+		return;
+	}
+
+	if (
+		id === 'mouth_cavity' ||
+		id === 'mouth_tongue' ||
+		id === 'mouth_teeth' ||
+		id === 'mouth_lip_open'
+	) {
+		const openY = clamp(params.ParamMouthOpenY, 0, 1);
+		const form = clamp(params.ParamMouthForm, -1, 1);
+		const { x: ax, y: ay } = templates.mouthAnchor;
+		const sx = 0.78 + 0.26 * ((form + 1) * 0.5);
+		const sy = 0.22 + 0.88 * openY;
+		const tongueExtraY = id === 'mouth_tongue' ? (1 - openY) * 1.4 : 0;
+		const teethExtraY = id === 'mouth_teeth' ? -0.6 * (1 - openY) : 0;
+		const extraY = tongueExtraY + teethExtraY;
+
+		for (let i = 0; i < positions.length; i += 2) {
+			const u = uvs[i] ?? 0.5;
+			const x = positions[i] ?? 0;
+			const y = positions[i + 1] ?? 0;
+			const curveY = evalMouthCurve1D(u, form, openY) * 0.65;
+			positions[i] = ax + (x - ax) * sx;
+			positions[i + 1] = ay + (y - ay) * sy + curveY + extraY;
+		}
+		return;
+	}
+
+	void physicsAngles;
 }
 
 function applyDeformerToVertices(
@@ -346,6 +663,7 @@ function applyDeformerToVertices(
 	templates: RigMeshTemplates,
 	params: Readonly<Record<ModelParamId, number>>,
 	physicsAngles: Readonly<Record<string, number>>,
+	segmentMap: Readonly<Record<string, readonly [number, number, number]>> | undefined,
 	rigidOut: { dx: number; dy: number; angleRad: number },
 ): void {
 	switch (deformer.type) {
@@ -355,8 +673,7 @@ function applyDeformerToVertices(
 			const raw = clamp(params[deformer.param], 0, 1);
 			const squash = deformer.invert ? 1 - raw : raw;
 			if (squash <= 1e-6) return;
-			const minT =
-				deformer.minThickness ?? (isEyeLidPart(part.id) ? EYE_LID_DEFAULT_MIN_THICKNESS : 0);
+			const minT = deformer.minThickness ?? 0;
 			const keep = 1 - squash * (1 - minT);
 			const midY = part.bounds.y + part.bounds.height * 0.5;
 			for (let i = 0; i < positions.length; i += 2) {
@@ -406,16 +723,14 @@ function applyDeformerToVertices(
 			return;
 		}
 		case 'physicsBend': {
-			const angleDeg = physicsAngles[deformer.chainId] ?? 0;
-			const maxAngle = templates.maxAngleDegByChain.get(deformer.chainId) ?? 20;
-			if (Math.abs(angleDeg) <= 1e-6 || maxAngle <= 0) return;
 			for (let i = 0; i < positions.length; i += 2) {
-				const [dx, dy] = computePhysicsShiftAtUv(
+				const [dx, dy] = computeMultiSegmentPhysicsShift(
 					deformer,
 					uvs[i] ?? 0,
 					uvs[i + 1] ?? 0,
 					templates,
 					physicsAngles,
+					segmentMap,
 				);
 				positions[i] = (positions[i] ?? 0) + dx;
 				positions[i + 1] = (positions[i + 1] ?? 0) + dy;
@@ -426,8 +741,16 @@ function applyDeformerToVertices(
 			if (part.rigidFollowParent) return;
 			const isBody = deformer.source === 'body';
 			const { meta } = templates.manifest;
-			const normX = clamp((isBody ? params.ParamBodyAngleX : params.ParamAngleX) / (isBody ? 10 : 30), -1, 1);
-			const normY = clamp((isBody ? params.ParamBodyAngleY : params.ParamAngleY) / (isBody ? 10 : 30), -1, 1);
+			const normX = clamp(
+				(isBody ? params.ParamBodyAngleX : params.ParamAngleX) / (isBody ? 10 : 30),
+				-1,
+				1,
+			);
+			const normY = clamp(
+				(isBody ? params.ParamBodyAngleY : params.ParamAngleY) / (isBody ? 10 : 30),
+				-1,
+				1,
+			);
 			if (Math.abs(normX) <= 1e-6 && Math.abs(normY) <= 1e-6) return;
 
 			const yawRad = normX * (isBody ? meta.bodyMaxYawDeg : meta.maxYawDeg) * DEG_TO_RAD;
@@ -441,9 +764,23 @@ function applyDeformerToVertices(
 			const cosPitch = Math.cos(pitchRad);
 
 			const isGlasses = part.id === 'glasses';
+			const isNose = part.id === 'nose';
+			const isEar = part.id === 'ear_L' || part.id === 'ear_R';
 			const isBackHair = !isBody && deformer.depth < 0 && part.id === 'hair_back';
-			const baseDepthX = isGlasses ? Math.min(deformer.depth, GLASSES_MAX_DEPTH_X) : deformer.depth;
-			const baseDepthY = isGlasses ? GLASSES_DEPTH_Y : deformer.depth;
+
+			let baseDepthX = deformer.depth;
+			let baseDepthY = deformer.depth;
+			if (isGlasses) {
+				baseDepthX = Math.min(deformer.depth, GLASSES_MAX_DEPTH_X);
+				baseDepthY = GLASSES_DEPTH_Y;
+			} else if (isNose) {
+				baseDepthX = NOSE_DEPTH_X;
+				baseDepthY = NOSE_DEPTH_Y;
+			} else if (isEar) {
+				baseDepthX = EAR_DEPTH_X;
+				baseDepthY = EAR_DEPTH_Y;
+			}
+
 			const scaleCosX = 1 - deformer.cylinderSquash * (1 - cosYaw);
 			const scaleCosY = 1 - deformer.cylinderSquash * (1 - cosPitch);
 
@@ -502,28 +839,12 @@ function applyDeformerToVertices(
 	}
 }
 
-function resolveOpacity(part: RigPart, params: Readonly<Record<ModelParamId, number>>): number {
-	if (part.opacityParam) {
-		return clamp(params[part.opacityParam], 0, 1);
-	}
-	if (!part.defaultVisible) return 0;
-	if (part.id === 'eye_left_sclera' || part.id === 'eye_right_sclera') {
-		const open =
-			part.id === 'eye_left_sclera' ? params.ParamEyeLOpen : params.ParamEyeROpen;
-		return clamp(
-			(open - SCLERA_FADE_END_OPEN) / (SCLERA_FADE_START_OPEN - SCLERA_FADE_END_OPEN),
-			0,
-			1,
-		);
-	}
-	return 1;
-}
-
 function sampleParentPhysicsOffset(
 	parentPart: RigPart | undefined,
 	childPivot: RigPivot,
 	templates: RigMeshTemplates,
 	physicsAngles: Readonly<Record<string, number>>,
+	segmentMap: Readonly<Record<string, readonly [number, number, number]>> | undefined,
 ): [number, number] {
 	if (!parentPart) return [0, 0];
 	let dxTotal = 0;
@@ -532,7 +853,14 @@ function sampleParentPhysicsOffset(
 	const v = clamp((childPivot.y - parentPart.bounds.y) / parentPart.bounds.height, 0, 1);
 	for (const deformer of parentPart.deformers) {
 		if (deformer.type !== 'physicsBend') continue;
-		const [dx, dy] = computePhysicsShiftAtUv(deformer, u, v, templates, physicsAngles);
+		const [dx, dy] = computeMultiSegmentPhysicsShift(
+			deformer,
+			u,
+			v,
+			templates,
+			physicsAngles,
+			segmentMap,
+		);
 		dxTotal += dx;
 		dyTotal += dy;
 	}
@@ -543,7 +871,12 @@ export function evaluateRigMeshes(
 	templates: RigMeshTemplates,
 	params: Readonly<Record<ModelParamId, number>>,
 	physicsAngles: Readonly<Record<string, number>> = {},
+	physicsSnapshot?: PhysicsFrameSnapshot,
 ): EvaluatedRigFrame {
+	const effectiveAngles = physicsSnapshot?.angles ?? physicsAngles;
+	const segmentMap = physicsSnapshot?.segments;
+	const eyeJelly = physicsSnapshot?.eyeJelly;
+
 	const nodeRigid = new Map<string, RigidTransform2D>();
 	nodeRigid.set('root', IDENTITY_RIGID);
 
@@ -552,19 +885,48 @@ export function evaluateRigMeshes(
 
 	const headSpec = VIRTUAL_NODES.head_root;
 	const headAngleRad =
-		headSpec.rotateParam !== null ? params[headSpec.rotateParam] * headSpec.rotateDegPerUnit * DEG_TO_RAD : 0;
-	const headLocalRigid = makeRigidAroundPivot(
-		templates.headAxis.x,
-		templates.headAxis.y,
-		headAngleRad,
-		0,
-		0,
-	);
+		headSpec.rotateParam !== null
+			? params[headSpec.rotateParam] * headSpec.rotateDegPerUnit * DEG_TO_RAD
+			: 0;
+
+	let liveHeadPivot: RigPivot = templates.headAxis;
 
 	function ensureHeadRootRigid(): RigidTransform2D {
 		const cached = nodeRigid.get('head_root');
 		if (cached) return cached;
+
 		const torsoRigid = nodeRigid.get('torso') ?? IDENTITY_RIGID;
+		const neckEval = evaluatedById.get('neck');
+		const neckTpl = templates.byId.get('neck');
+
+		let fkDx = 0;
+		let fkDy = 0;
+		if (neckEval && neckTpl) {
+			const restTop = sampleGridPoint(neckTpl.restPositions, neckTpl.cols, neckTpl.rows, 0.5, 0.14);
+			const liveTop = sampleGridPoint(neckEval.positions, neckTpl.cols, neckTpl.rows, 0.5, 0.14);
+			const torsoRestTopX =
+				restTop[0] * Math.cos(torsoRigid.angleRad) -
+				restTop[1] * Math.sin(torsoRigid.angleRad) +
+				torsoRigid.tx;
+			const torsoRestTopY =
+				restTop[0] * Math.sin(torsoRigid.angleRad) +
+				restTop[1] * Math.cos(torsoRigid.angleRad) +
+				torsoRigid.ty;
+			fkDx = (liveTop[0] - torsoRestTopX) * 0.55;
+			fkDy = (liveTop[1] - torsoRestTopY) * 0.55;
+			liveHeadPivot = {
+				x: templates.headAxis.x + (liveTop[0] - restTop[0]) * 0.55,
+				y: templates.headAxis.y + (liveTop[1] - restTop[1]) * 0.55,
+			};
+		}
+
+		const headLocalRigid = makeRigidAroundPivot(
+			templates.headAxis.x,
+			templates.headAxis.y,
+			headAngleRad,
+			fkDx,
+			fkDy,
+		);
 		const combined = composeRigid(torsoRigid, headLocalRigid);
 		nodeRigid.set('head_root', combined);
 		return combined;
@@ -581,12 +943,42 @@ export function evaluateRigMeshes(
 			const parentTpl = templates.byId.get(part.parentId);
 			if (parentEval && parentTpl) {
 				const anchor = part.anchorUv ?? [0.5, 0.5];
-				const p0 = sampleGridPoint(parentTpl.restPositions, parentTpl.cols, parentTpl.rows, anchor[0], anchor[1]);
-				const p1 = sampleGridPoint(parentEval.positions, parentTpl.cols, parentTpl.rows, anchor[0], anchor[1]);
-				const t0 = sampleGridTangentU(parentTpl.restPositions, parentTpl.cols, parentTpl.rows, anchor[0], anchor[1]);
-				const t1 = sampleGridTangentU(parentEval.positions, parentTpl.cols, parentTpl.rows, anchor[0], anchor[1]);
+				const p0 = sampleGridPoint(
+					parentTpl.restPositions,
+					parentTpl.cols,
+					parentTpl.rows,
+					anchor[0],
+					anchor[1],
+				);
+				const p1 = sampleGridPoint(
+					parentEval.positions,
+					parentTpl.cols,
+					parentTpl.rows,
+					anchor[0],
+					anchor[1],
+				);
+				const t0 = sampleGridTangentU(
+					parentTpl.restPositions,
+					parentTpl.cols,
+					parentTpl.rows,
+					anchor[0],
+					anchor[1],
+				);
+				const t1 = sampleGridTangentU(
+					parentEval.positions,
+					parentTpl.cols,
+					parentTpl.rows,
+					anchor[0],
+					anchor[1],
+				);
 				const dTheta = Math.atan2(t1[1], t1[0]) - Math.atan2(t0[1], t0[0]);
-				const followRigid = makeRigidAroundPivot(p0[0], p0[1], dTheta, p1[0] - p0[0], p1[1] - p0[1]);
+				const followRigid = makeRigidAroundPivot(
+					p0[0],
+					p0[1],
+					dTheta,
+					p1[0] - p0[0],
+					p1[1] - p0[1],
+				);
 				applyRigidToPositions(positions, followRigid);
 				nodeRigid.set(part.id, followRigid);
 				const evaluated: EvaluatedPartMesh = {
@@ -610,14 +1002,34 @@ export function evaluateRigMeshes(
 				: (nodeRigid.get(part.parentId) ?? IDENTITY_RIGID);
 
 		const parentPart = templates.byId.get(part.parentId)?.part;
-		const [physDx, physDy] = sampleParentPhysicsOffset(parentPart, part.pivot, templates, physicsAngles);
+		const [physDx, physDy] = sampleParentPhysicsOffset(
+			parentPart,
+			part.pivot,
+			templates,
+			effectiveAngles,
+			segmentMap,
+		);
 		const parentRigid =
 			physDx !== 0 || physDy !== 0
 				? composeRigid(baseParentRigid, { tx: physDx, ty: physDy, angleRad: 0 })
 				: baseParentRigid;
 
 		const localRigidAcc = { dx: 0, dy: 0, angleRad: 0 };
+		let preWarpApplied = false;
 		for (const deformer of tpl.orderedDeformers) {
+			if (!preWarpApplied && deformer.type === 'yawPitchParallax') {
+				applySpecializedPreParallaxWarp(
+					positions,
+					tpl.uvs,
+					part,
+					templates,
+					params,
+					effectiveAngles,
+					segmentMap,
+					eyeJelly,
+				);
+				preWarpApplied = true;
+			}
 			applyDeformerToVertices(
 				positions,
 				tpl.uvs,
@@ -625,8 +1037,21 @@ export function evaluateRigMeshes(
 				deformer,
 				templates,
 				params,
-				physicsAngles,
+				effectiveAngles,
+				segmentMap,
 				localRigidAcc,
+			);
+		}
+		if (!preWarpApplied) {
+			applySpecializedPreParallaxWarp(
+				positions,
+				tpl.uvs,
+				part,
+				templates,
+				params,
+				effectiveAngles,
+				segmentMap,
+				eyeJelly,
 			);
 		}
 
@@ -656,5 +1081,5 @@ export function evaluateRigMeshes(
 	}
 
 	evaluatedList.sort((a, b) => a.part.zIndex - b.part.zIndex);
-	return { parts: evaluatedList, byId: evaluatedById };
+	return { parts: evaluatedList, byId: evaluatedById, liveHeadPivot };
 }

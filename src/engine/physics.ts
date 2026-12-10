@@ -5,6 +5,15 @@ const MAX_FRAME_DT_SEC = 1 / 30;
 const FIXED_SUBSTEP_SEC = 1 / 120;
 const GRAVITY_ACCEL = 9.81;
 const INERTIA_GAIN_DEG_PER_SEC = 95;
+const HAIR_INERTIA_GAIN_DEG_PER_SEC = 235;
+const EYE_JELLY_INERTIA_GAIN = 95;
+const HAIR_CHAIN_IDS: ReadonlySet<string> = new Set([
+	'ahoge',
+	'hair_bangs',
+	'hair_side_L',
+	'hair_side_R',
+	'hair_back',
+]);
 const MAX_NORM_DRIVE_VEL = 25;
 const ZERO_SCALE_EXTRA_DAMPING = 4;
 const EYE_JELLY_MAX_OFFSET_PX = 1.45;
@@ -176,8 +185,13 @@ export function stepPhysics(
 			const driveVelY = clamp(rawDriveVelY, -MAX_NORM_DRIVE_VEL, MAX_NORM_DRIVE_VEL);
 			entry.prevDriveY = driveY;
 
-			const driveAccel = scale > 0 ? -driveVel * INERTIA_GAIN_DEG_PER_SEC * scale : 0;
-			const driveAccelY = isJelly && scale > 0 ? -driveVelY * INERTIA_GAIN_DEG_PER_SEC * 0.7 * scale : 0;
+			const chainGain = isJelly
+				? EYE_JELLY_INERTIA_GAIN
+				: HAIR_CHAIN_IDS.has(chain.id)
+					? HAIR_INERTIA_GAIN_DEG_PER_SEC
+					: INERTIA_GAIN_DEG_PER_SEC;
+			const driveAccel = scale > 0 ? -driveVel * chainGain * scale : 0;
+			const driveAccelY = isJelly && scale > 0 ? -driveVelY * EYE_JELLY_INERTIA_GAIN * 0.7 * scale : 0;
 			const kEff = chain.stiffness + chain.gravity * GRAVITY_ACCEL;
 			const dampingEff = scale === 0 ? chain.damping + ZERO_SCALE_EXTRA_DAMPING : chain.damping;
 			const segCount = segments.length;

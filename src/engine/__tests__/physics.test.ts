@@ -223,4 +223,36 @@ describe('physics (v2 multi-segment coupled pendulum + 2D eye jelly solver)', ()
 			expect(Math.abs(entry.angleDeg)).toBeLessThan(0.05);
 		}
 	});
+
+	it('keeps all 11 chains <0.5 deg under live breathing while hair_bangs responds vividly to everyday pointer sweep', () => {
+		const state = createPhysicsState(manifest);
+		const dt = 1 / 60;
+		const params = createDefaultParams();
+
+		// 1) 日常平滑鼠标扫视（250ms 内 ParamAngleX 从 -12° 扫至 +12°），刘海应产生显著灵动惯性角
+		let sweepMaxBangs = 0;
+		for (let f = 0; f < 30; f += 1) {
+			const t = f * dt;
+			const u = Math.min(1, f / 15);
+			params.ParamAngleX = -12 + 24 * u;
+			params.ParamBodyAngleX = -3 + 6 * u;
+			params.ParamBreath = 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / 3.8);
+			const angles = stepPhysics(state, dt, params, 1.0);
+			sweepMaxBangs = Math.max(sweepMaxBangs, Math.abs(angles.hair_bangs ?? 0));
+		}
+		expect(sweepMaxBangs).toBeGreaterThanOrEqual(8.0);
+
+		// 2) 停手保持 2.0s 且呼吸持续运行，全部 11 条链（含受呼吸驱动的 arm_L/R）仍须严格收敛 < 0.5°
+		params.ParamAngleX = 0;
+		params.ParamBodyAngleX = 0;
+		for (let f = 0; f < 130; f += 1) {
+			const t = (30 + f) * dt;
+			params.ParamBreath = 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / 3.8);
+			stepPhysics(state, dt, params, 1.0);
+		}
+		const settled = readPhysicsAngles(state);
+		for (const id of expectedChainIds) {
+			expect(Math.abs(settled[id] ?? 999)).toBeLessThan(0.5);
+		}
+	});
 });

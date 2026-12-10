@@ -57,7 +57,7 @@
           "type": "physicsBend",
           "chainId": "hair_back",
           "uvAxis": "v",
-          "maxShiftPx": 14.0
+          "maxShiftPx": 16.0
         }
       ]
     },
@@ -1525,7 +1525,7 @@
           "type": "physicsBend",
           "chainId": "hair_side_L",
           "uvAxis": "v",
-          "maxShiftPx": 13.0
+          "maxShiftPx": 17.0
         }
       ]
     },
@@ -1563,7 +1563,7 @@
           "type": "physicsBend",
           "chainId": "hair_side_R",
           "uvAxis": "v",
-          "maxShiftPx": 13.0
+          "maxShiftPx": 17.0
         }
       ]
     },
@@ -1573,27 +1573,27 @@
       "zIndex": 38,
       "parentId": "head_root",
       "bounds": {
-        "x": 423.995,
-        "y": 122.565,
-        "width": 238.037,
-        "height": 251.737
+        "x": 445.8293,
+        "y": 122.9931,
+        "width": 195.4387,
+        "height": 197.5793
       },
-      "textureScale": 2.61724,
+      "textureScale": 2.614631,
       "pivot": {
         "x": 546.0,
-        "y": 137.669
+        "y": 138.799
       },
       "meshGrid": {
         "cols": 14,
         "rows": 12
       },
-      "depth": 0.38,
+      "depth": 0.36,
       "defaultVisible": true,
       "isDiffPart": false,
       "deformers": [
         {
           "type": "yawPitchParallax",
-          "depth": 0.38,
+          "depth": 0.36,
           "cylinderSquash": 0.16,
           "source": "head"
         },
@@ -1601,7 +1601,7 @@
           "type": "physicsBend",
           "chainId": "hair_bangs",
           "uvAxis": "v",
-          "maxShiftPx": 12.0
+          "maxShiftPx": 22.0
         }
       ],
       "castBangShadow": true
@@ -1610,7 +1610,7 @@
       "id": "hairclip_moon",
       "texture": "assets/parts-v2/hairclip_moon.png",
       "zIndex": 39,
-      "parentId": "hair_bangs",
+      "parentId": "hair_side_R",
       "bounds": {
         "x": 601.88,
         "y": 199.414,
@@ -1632,8 +1632,8 @@
       "deformers": [],
       "rigidFollowParent": true,
       "anchorUv": [
-        0.8287,
-        0.4371
+        0.2693,
+        0.3107
       ]
     },
     {
@@ -1671,7 +1671,7 @@
           "chainId": "ahoge",
           "uvAxis": "v",
           "invertUv": true,
-          "maxShiftPx": 28.0
+          "maxShiftPx": 30.0
         }
       ]
     },
@@ -1720,7 +1720,7 @@
         "ParamBodyAngleX": 0.4
       },
       "stiffness": 56.0,
-      "damping": 7.4,
+      "damping": 8.4,
       "gravity": 0.45,
       "maxAngleDeg": 28.0
     },
@@ -1729,27 +1729,27 @@
       "targetPartId": "hair_bangs",
       "segments": 2,
       "inputWeights": {
-        "ParamAngleX": 0.6,
-        "ParamAngleZ": 0.8,
-        "ParamBodyAngleX": 0.3
+        "ParamAngleX": 0.85,
+        "ParamAngleZ": 1.0,
+        "ParamBodyAngleX": 0.45
       },
-      "stiffness": 42.0,
-      "damping": 7.0,
-      "gravity": 0.55,
-      "maxAngleDeg": 18.0
+      "stiffness": 24.0,
+      "damping": 5.8,
+      "gravity": 0.42,
+      "maxAngleDeg": 24.0
     },
     {
       "id": "hair_side_L",
       "targetPartId": "hair_side_L",
       "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.55,
-        "ParamAngleZ": 0.85,
-        "ParamBodyAngleX": 0.35
+        "ParamAngleX": 0.65,
+        "ParamAngleZ": 0.9,
+        "ParamBodyAngleX": 0.4
       },
-      "stiffness": 34.0,
-      "damping": 8.4,
-      "gravity": 0.6,
+      "stiffness": 30.0,
+      "damping": 7.8,
+      "gravity": 0.58,
       "maxAngleDeg": 22.0
     },
     {
@@ -1757,13 +1757,13 @@
       "targetPartId": "hair_side_R",
       "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.55,
-        "ParamAngleZ": 0.85,
-        "ParamBodyAngleX": 0.35
+        "ParamAngleX": 0.65,
+        "ParamAngleZ": 0.9,
+        "ParamBodyAngleX": 0.4
       },
-      "stiffness": 34.0,
-      "damping": 8.4,
-      "gravity": 0.6,
+      "stiffness": 30.0,
+      "damping": 7.8,
+      "gravity": 0.58,
       "maxAngleDeg": 22.0
     },
     {
@@ -1771,13 +1771,13 @@
       "targetPartId": "hair_back",
       "segments": 3,
       "inputWeights": {
-        "ParamAngleX": 0.45,
-        "ParamAngleZ": 0.75,
-        "ParamBodyAngleX": 0.4
+        "ParamAngleX": 0.52,
+        "ParamAngleZ": 0.8,
+        "ParamBodyAngleX": 0.42
       },
-      "stiffness": 26.0,
-      "damping": 7.6,
-      "gravity": 0.68,
+      "stiffness": 24.0,
+      "damping": 8.2,
+      "gravity": 0.65,
       "maxAngleDeg": 20.0
     },
     {

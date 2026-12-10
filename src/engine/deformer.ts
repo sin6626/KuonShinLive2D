@@ -39,11 +39,18 @@ const NOSE_DEPTH_X = 0.36;
 const NOSE_DEPTH_Y = 0.25;
 const EAR_DEPTH_X = -0.22;
 const EAR_DEPTH_Y = 0.12;
+const HAIR_CROWN_SHARED_DEPTH_X = 0.18;
+const HAIR_CROWN_SHARED_DEPTH_Y = 0.16;
 const HAIR_BACK_CROWN_DEPTH_X = 0.08;
 const HAIR_BACK_DOWN_CROWN_DEPTH_Y = 0.24;
 const HAIR_BACK_DOWN_TIP_DEPTH_Y = -0.10;
 const HAIR_BACK_UP_CROWN_DEPTH_Y = -0.04;
 const HEAD_ROLL_PIVOT_DROP_Y = 30;
+
+export interface EvaluateRigOptions {
+	readonly breezeTimeSec?: number;
+	readonly physicsScale?: number;
+}
 
 export interface RigidTransform2D {
 	readonly tx: number;
@@ -373,7 +380,12 @@ function computeMultiSegmentPhysicsShift(
 	const maxAngle = templates.maxAngleDegByChain.get(deformer.chainId) ?? 20;
 	if (maxAngle <= 0) return [0, 0];
 	const coord = deformer.uvAxis === 'u' ? u : v;
-	const t = clamp(deformer.invertUv ? 1 - coord : coord, 0, 1);
+	const rawT = clamp(deformer.invertUv ? 1 - coord : coord, 0, 1);
+	// 刘海发顶 (v <= 0.14) 稳固锚定不露秃额，中下段 (v = 0.35..0.96) 饱满释放柔性弧形摆动
+	const isBangs = deformer.chainId === 'hair_bangs';
+	const t = isBangs ? smoothstep(0.14, 0.94, rawT) : rawT;
+	if (t <= 1e-6) return [0, 0];
+
 	const segs = segmentMap?.[deformer.chainId];
 	if (segs) {
 		const r0 = clamp(segs[0] / maxAngle, -1, 1);
@@ -382,7 +394,9 @@ function computeMultiSegmentPhysicsShift(
 		if (Math.abs(r0) <= 1e-6 && Math.abs(r1) <= 1e-6 && Math.abs(r2) <= 1e-6) {
 			return [0, 0];
 		}
-		const shiftRatio = evalBezierPath1D(t, 0, r0 * 0.34, r1 * 0.72, r2);
+		const shiftRatio = isBangs
+			? evalBezierPath1D(t, 0, r0 * 0.48, r1 * 0.86, r2)
+			: evalBezierPath1D(t, 0, r0 * 0.34, r1 * 0.72, r2);
 		const arcSign = deformer.invertUv ? 1 : -1;
 		return [
 			shiftRatio * deformer.maxShiftPx,
@@ -392,7 +406,7 @@ function computeMultiSegmentPhysicsShift(
 	const angleDeg = physicsAngles[deformer.chainId] ?? 0;
 	if (Math.abs(angleDeg) <= 1e-6) return [0, 0];
 	const ratio = clamp(angleDeg / maxAngle, -1, 1);
-	const w = t * t;
+	const w = isBangs ? Math.pow(t, 1.35) : t * t;
 	const arcSign = deformer.invertUv ? 1 : -1;
 	return [
 		ratio * deformer.maxShiftPx * w,
@@ -844,6 +858,7 @@ function applyDeformerToVertices(
 			const isEar = part.id === 'ear_L' || part.id === 'ear_R';
 			const isBackHair = !isBody && deformer.depth < 0 && part.id === 'hair_back';
 			const isSideHair = !isBody && (part.id === 'hair_side_L' || part.id === 'hair_side_R');
+			const isBangs = !isBody && part.id === 'hair_bangs';
 
 			let baseDepthX = deformer.depth;
 			let baseDepthY = deformer.depth;
@@ -871,7 +886,18 @@ function applyDeformerToVertices(
 
 				let depthX = baseDepthX;
 				let depthY = baseDepthY;
-				if (isBackHair) {
+				if (isBangs) {
+					// 发顶根部 (v=0..0.28) 与侧发收敛至同一公共发顶深度，消除发顶双层台阶；额中至发梢自然展开立体前景深度
+					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+					const crownBlend = smoothstep(0.0, 0.28, v);
+					depthX = HAIR_CROWN_SHARED_DEPTH_X + (baseDepthX - HAIR_CROWN_SHARED_DEPTH_X) * crownBlend;
+					depthY = HAIR_CROWN_SHARED_DEPTH_Y + (baseDepthY - HAIR_CROWN_SHARED_DEPTH_Y) * crownBlend;
+				} else if (isSideHair) {
+					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
+					const crownBlend = smoothstep(0.0, 0.24, v);
+					depthX = HAIR_CROWN_SHARED_DEPTH_X + (baseDepthX - HAIR_CROWN_SHARED_DEPTH_X) * crownBlend;
+					depthY = HAIR_CROWN_SHARED_DEPTH_Y + (baseDepthY - HAIR_CROWN_SHARED_DEPTH_Y) * crownBlend;
+				} else if (isBackHair) {
 					const v = clamp(uvs[i + 1] ?? 0.5, 0, 1);
 					const tX = smoothstep(0.0, 0.48, v);
 					depthX = HAIR_BACK_CROWN_DEPTH_X + (deformer.depth - HAIR_BACK_CROWN_DEPTH_X) * tX;
@@ -948,6 +974,75 @@ function sampleParentPhysicsOffset(
 	return [dxTotal, dyTotal];
 }
 
+function evalIdleBreezeWave(timeSec: number, breath: number, phaseOffset: number): number {
+	return (
+		0.52 * Math.sin(timeSec * 1.35 + phaseOffset) +
+		0.31 * Math.sin(timeSec * 2.17 + phaseOffset * 1.7 + 0.8) +
+		0.17 * Math.cos(timeSec * 0.78 + phaseOffset * 0.6) +
+		0.22 * (breath - 0.5)
+	);
+}
+
+function applyHairIdleBreeze(
+	positions: Float32Array,
+	uvs: Float32Array,
+	part: RigPart,
+	breath: number,
+	breezeTimeSec: number,
+	physicsScale: number,
+): void {
+	if (physicsScale <= 1e-5 || !Number.isFinite(breezeTimeSec)) return;
+	const id = part.id;
+	let ampX = 0;
+	let phase = 0;
+	let invertV = false;
+	let startV = 0.16;
+
+	if (id === 'hair_bangs') {
+		ampX = 3.6;
+		phase = 0.0;
+		startV = 0.16;
+	} else if (id === 'hair_side_L') {
+		ampX = 3.8;
+		phase = 0.55;
+		startV = 0.16;
+	} else if (id === 'hair_side_R') {
+		ampX = 3.8;
+		phase = 0.85;
+		startV = 0.16;
+	} else if (id === 'hair_back') {
+		ampX = 3.2;
+		phase = 1.25;
+		startV = 0.20;
+	} else if (id === 'ahoge') {
+		ampX = 4.6;
+		phase = -0.35;
+		invertV = true;
+		startV = 0.12;
+	} else {
+		return;
+	}
+
+	const scale = clamp(physicsScale, 0, 2);
+	const baseWave = evalIdleBreezeWave(breezeTimeSec, breath, phase) * ampX * scale;
+	const secondaryWave =
+		Math.sin(breezeTimeSec * 1.9 + phase + 1.3) * ampX * 0.28 * scale;
+
+	for (let i = 0; i < positions.length; i += 2) {
+		const u = clamp(uvs[i] ?? 0.5, 0, 1);
+		const rawV = clamp(uvs[i + 1] ?? 0, 0, 1);
+		const coord = invertV ? 1 - rawV : rawV;
+		const w = smoothstep(startV, 0.96, coord);
+		if (w <= 1e-5) continue;
+		// 细微水平相位差让每簇发梢错落微拂，而非整片僵硬左右平移
+		const strandShift = baseWave + secondaryWave * Math.sin((u - 0.5) * Math.PI);
+		const dx = strandShift * w;
+		const dy = (invertV ? 1 : -1) * Math.abs(dx) * 0.12;
+		positions[i] = (positions[i] ?? 0) + dx;
+		positions[i + 1] = (positions[i + 1] ?? 0) + dy;
+	}
+}
+
 function applyHairGravityCounterDroop(
 	positions: Float32Array,
 	uvs: Float32Array,
@@ -956,6 +1051,30 @@ function applyHairGravityCounterDroop(
 ): void {
 	if (Math.abs(headAngleRad) <= 1e-4) return;
 	const id = part.id;
+
+	// 刘海歪头重力侧偏：发根紧咬发顶，中下段发梢顺重力平滑滑偏至低侧额角
+	if (id === 'hair_bangs') {
+		const sinA = Math.sin(headAngleRad);
+		const absSin = Math.abs(sinA);
+		const rootX = part.pivot.x;
+		const rootY = part.pivot.y;
+		for (let i = 0; i < positions.length; i += 2) {
+			const v = clamp(uvs[i + 1] ?? 0, 0, 1);
+			const w = smoothstep(0.18, 0.96, v);
+			if (w <= 1e-5) continue;
+			const counterAngle = -headAngleRad * 0.18 * w;
+			const c = Math.cos(counterAngle);
+			const s = Math.sin(counterAngle);
+			const rx = (positions[i] ?? 0) - rootX;
+			const ry = (positions[i + 1] ?? 0) - rootY;
+			const sideDriftX = sinA * 12.5 * w;
+			const dropY = absSin * 2.4 * w;
+			positions[i] = rootX + rx * c - ry * s + sideDriftX;
+			positions[i + 1] = rootY + rx * s + ry * c + dropY;
+		}
+		return;
+	}
+
 	if (id !== 'hair_back' && id !== 'hair_side_L' && id !== 'hair_side_R') return;
 
 	// BUG-02: 歪头时对中下部发丝施加重力反旋垂落补偿，高侧悬空发尾垂落更强，发根紧咬头皮
@@ -988,10 +1107,14 @@ export function evaluateRigMeshes(
 	params: Readonly<Record<ModelParamId, number>>,
 	physicsAngles: Readonly<Record<string, number>> = {},
 	physicsSnapshot?: PhysicsFrameSnapshot,
+	options?: EvaluateRigOptions,
 ): EvaluatedRigFrame {
 	const effectiveAngles = physicsSnapshot?.angles ?? physicsAngles;
 	const segmentMap = physicsSnapshot?.segments;
 	const eyeJelly = physicsSnapshot?.eyeJelly;
+	const breezeTimeSec = options?.breezeTimeSec ?? 0;
+	const breezePhysicsScale = options?.physicsScale ?? 0;
+	const breathValue = clamp(params.ParamBreath, 0, 1);
 
 	const nodeRigid = new Map<string, RigidTransform2D>();
 	nodeRigid.set('root', IDENTITY_RIGID);
@@ -1184,6 +1307,14 @@ export function evaluateRigMeshes(
 		}
 
 		if (part.parentId === 'head_root') {
+			applyHairIdleBreeze(
+				positions,
+				tpl.uvs,
+				part,
+				breathValue,
+				breezeTimeSec,
+				breezePhysicsScale,
+			);
 			applyHairGravityCounterDroop(positions, tpl.uvs, part, headAngleRad);
 		}
 		applyRigidToPositions(positions, parentRigid);

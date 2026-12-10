@@ -194,6 +194,7 @@ class Live2DEngineImpl implements Live2DEngine {
 	private uiState: EngineUiState;
 	private rafId: number | null = null;
 	private lastFrameMs = 0;
+	private breezeElapsedSec = 0;
 	private loadGeneration = 0;
 	private inFlightLoad: Promise<void> | null = null;
 	private cameraToggleSeq = 0;
@@ -447,7 +448,16 @@ class Live2DEngineImpl implements Live2DEngine {
 		if (!this.templates || !this.mixer) return null;
 		const snapshot = this.physics ? readPhysicsFrameSnapshot(this.physics) : undefined;
 		const angles = snapshot ? snapshot.angles : {};
-		const frame = evaluateRigMeshes(this.templates, this.mixer.getCurrentParams(), angles, snapshot);
+		const frame = evaluateRigMeshes(
+			this.templates,
+			this.mixer.getCurrentParams(),
+			angles,
+			snapshot,
+			{
+				breezeTimeSec: this.breezeElapsedSec,
+				physicsScale: this.mixer.getPhysicsScale(),
+			},
+		);
 		this.lastEvaluatedFrame = frame;
 		return frame;
 	}
@@ -455,6 +465,9 @@ class Live2DEngineImpl implements Live2DEngine {
 	private stepAndRender(frameNowMs: number, dtSec: number): void {
 		if (!this.templates || !this.camera || !this.physics || !this.mixer) return;
 
+		if (Number.isFinite(dtSec) && dtSec > 0) {
+			this.breezeElapsedSec += Math.min(dtSec, 0.1);
+		}
 		const cameraInput =
 			this.mixer.getInputMode() === 'camera' ? this.cameraTracking.tick(dtSec) : undefined;
 		const stepResult = this.mixer.step(dtSec, frameNowMs, cameraInput);
@@ -475,6 +488,10 @@ class Live2DEngineImpl implements Live2DEngine {
 			stepResult.params,
 			physicsAngles,
 			physicsSnapshot,
+			{
+				breezeTimeSec: this.breezeElapsedSec,
+				physicsScale: scale,
+			},
 		);
 		this.lastEvaluatedFrame = frame;
 

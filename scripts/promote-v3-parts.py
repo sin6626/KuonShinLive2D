@@ -170,6 +170,68 @@ def dilate_rgb_edges(rgba: np.ndarray, iterations: int = 3) -> np.ndarray:
     return out
 
 
+def _smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def trim_hair_bangs_side_wings(
+    img: Image.Image,
+    logical_box: list[float],
+) -> tuple[Image.Image, list[float]]:
+    """Feather-trim redundant temple side wings & long cheek tails on hair_bangs.
+
+    Removes the double-layer shelf where hair_bangs overlapped hair_side_L/R,
+    preserves full forehead/crown coverage and every middle bangs tip untouched,
+    and tight-crops so v=1 aligns with the true brow/eye bangs tips for full sway.
+    """
+    arr = np.asarray(img.convert("RGBA"), dtype=np.float32).copy()
+    h, w = arr.shape[:2]
+    lx0, ly0, lx1, ly1 = [float(v) for v in logical_box]
+
+    xs = lx0 + (np.arange(w, dtype=np.float32) + 0.5) / float(w) * (lx1 - lx0)
+    ys = ly0 + (np.arange(h, dtype=np.float32) + 0.5) / float(h) * (ly1 - ly0)
+    xx, yy = np.meshgrid(xs, ys)
+
+    t_top = _smoothstep(140.0, 245.0, yy)
+    t_low = _smoothstep(245.0, 305.0, yy)
+
+    # Crown smoothly blends over hair_side_L/R top seam; temples taper cleanly inward
+    x_left_keep = 460.0 + 16.0 * t_top + 6.0 * t_low
+    x_left_zero = x_left_keep - (22.0 - 7.0 * t_top)
+    m_left = _smoothstep(x_left_zero, x_left_keep, xx)
+
+    x_right_keep = 630.0 - 16.0 * t_top - 6.0 * t_low
+    x_right_zero = x_right_keep + (22.0 - 7.0 * t_top)
+    m_right = 1.0 - _smoothstep(x_right_keep, x_right_zero, xx)
+
+    # Keep all center brow/eye bangs tips down to y=306; fade outer cheek tails cleanly into hair_side_L/R
+    dist_mid = np.maximum(0.0, np.maximum(492.0 - xx, xx - 598.0))
+    t_outer = _smoothstep(0.0, 24.0, dist_mid)
+    y_bot_keep = 306.0 - 34.0 * t_outer
+    y_bot_zero = y_bot_keep + 14.0
+    m_bot = 1.0 - _smoothstep(y_bot_keep, y_bot_zero, yy)
+
+    mask = m_left * m_right * m_bot
+    arr[:, :, 3] = np.clip(arr[:, :, 3] * mask, 0.0, 255.0)
+
+    nz = np.where(arr[:, :, 3] > 2.0)
+    cy0 = max(0, int(nz[0].min()) - 6)
+    cy1 = min(h, int(nz[0].max()) + 7)
+    cx0 = max(0, int(nz[1].min()) - 6)
+    cx1 = min(w, int(nz[1].max()) + 7)
+
+    new_box = [
+        lx0 + cx0 / float(w) * (lx1 - lx0),
+        ly0 + cy0 / float(h) * (ly1 - ly0),
+        lx0 + cx1 / float(w) * (lx1 - lx0),
+        ly0 + cy1 / float(h) * (ly1 - ly0),
+    ]
+    cropped = np.clip(np.round(arr[cy0:cy1, cx0:cx1]), 0, 255).astype(np.uint8)
+    cropped = dilate_rgb_edges(cropped, iterations=2)
+    return Image.fromarray(cropped, mode="RGBA"), new_box
+
+
 def clean_neck_chin_wings(img: Image.Image) -> Image.Image:
     """Remove chin cheek wings protruding outside the neck column so extreme yaw never reveals a ghost chin."""
     arr = np.asarray(img.convert("RGBA"), dtype=np.float32).copy()
@@ -240,6 +302,7 @@ def build_part_spec(
     logical_box: list[float],
     tex_w: int,
     tex_h: int,
+    side_r_box: list[float] | None = None,
 ) -> dict[str, Any]:
     x0, y0, x1, y1 = logical_box
     w = round(x1 - x0, 4)
@@ -346,7 +409,7 @@ def build_part_spec(
         depth = -0.18
         deformers = [
             {"type": "yawPitchParallax", "depth": -0.18, "cylinderSquash": 0.08, "source": "head"},
-            {"type": "physicsBend", "chainId": "hair_back", "uvAxis": "v", "maxShiftPx": 14.0},
+            {"type": "physicsBend", "chainId": "hair_back", "uvAxis": "v", "maxShiftPx": 16.0},
         ]
     elif part_id == "face_base":
         pivot = {"x": 548.0, "y": round(y1 - h * 0.14, 3)}
@@ -366,32 +429,33 @@ def build_part_spec(
         depth = 0.22
         deformers = [
             {"type": "yawPitchParallax", "depth": 0.22, "cylinderSquash": 0.12, "source": "head"},
-            {"type": "physicsBend", "chainId": part_id, "uvAxis": "v", "maxShiftPx": 13.0},
+            {"type": "physicsBend", "chainId": part_id, "uvAxis": "v", "maxShiftPx": 17.0},
         ]
     elif part_id == "hair_bangs":
-        pivot = {"x": 546.0, "y": round(y0 + h * 0.06, 3)}
-        depth = 0.38
+        pivot = {"x": 546.0, "y": round(y0 + h * 0.08, 3)}
+        depth = 0.36
         deformers = [
-            {"type": "yawPitchParallax", "depth": 0.38, "cylinderSquash": 0.16, "source": "head"},
-            {"type": "physicsBend", "chainId": "hair_bangs", "uvAxis": "v", "maxShiftPx": 12.0},
+            {"type": "yawPitchParallax", "depth": 0.36, "cylinderSquash": 0.16, "source": "head"},
+            {"type": "physicsBend", "chainId": "hair_bangs", "uvAxis": "v", "maxShiftPx": 22.0},
         ]
         extra["castBangShadow"] = True
     elif part_id == "hairclip_moon":
-        parent_id = "hair_bangs"
+        # Anchored rigidly onto hair_side_R where the clip physically sits on the temple strand
+        parent_id = "hair_side_R"
         pivot = {"x": cx, "y": cy}
         depth = 0.42
         extra["rigidFollowParent"] = True
-        # Anchor UV inside hair_bangs bounds (x: 423.995..662.032, y: 122.565..374.302)
+        sr_x0, sr_y0, sr_x1, sr_y1 = side_r_box if side_r_box is not None else [588.363, 148.346, 710.379, 419.740]
         extra["anchorUv"] = [
-            round((cx - 423.995) / (662.032 - 423.995), 4),
-            round((cy - 122.565) / (374.302 - 122.565), 4),
+            round((cx - sr_x0) / (sr_x1 - sr_x0), 4),
+            round((cy - sr_y0) / (sr_y1 - sr_y0), 4),
         ]
     elif part_id == "ahoge":
         pivot = {"x": round(x0 + w * 0.78, 3), "y": round(y1 - h * 0.12, 3)}
         depth = 0.36
         deformers = [
             {"type": "yawPitchParallax", "depth": 0.36, "cylinderSquash": 0.10, "source": "head"},
-            {"type": "physicsBend", "chainId": "ahoge", "uvAxis": "v", "invertUv": True, "maxShiftPx": 28.0},
+            {"type": "physicsBend", "chainId": "ahoge", "uvAxis": "v", "invertUv": True, "maxShiftPx": 30.0},
         ]
     elif part_id == "glasses":
         pivot = {"x": cx, "y": cy}
@@ -557,7 +621,7 @@ def build_rig_manifest(part_specs: list[dict[str, Any]]) -> dict[str, Any]:
             "segments": 2,
             "inputWeights": {"ParamAngleX": 0.9, "ParamAngleZ": 1.0, "ParamBodyAngleX": 0.4},
             "stiffness": 56.0,
-            "damping": 7.4,
+            "damping": 8.4,
             "gravity": 0.45,
             "maxAngleDeg": 28.0,
         },
@@ -565,40 +629,40 @@ def build_rig_manifest(part_specs: list[dict[str, Any]]) -> dict[str, Any]:
             "id": "hair_bangs",
             "targetPartId": "hair_bangs",
             "segments": 2,
-            "inputWeights": {"ParamAngleX": 0.6, "ParamAngleZ": 0.8, "ParamBodyAngleX": 0.3},
-            "stiffness": 42.0,
-            "damping": 7.0,
-            "gravity": 0.55,
-            "maxAngleDeg": 18.0,
+            "inputWeights": {"ParamAngleX": 0.85, "ParamAngleZ": 1.0, "ParamBodyAngleX": 0.45},
+            "stiffness": 24.0,
+            "damping": 5.8,
+            "gravity": 0.42,
+            "maxAngleDeg": 24.0,
         },
         {
             "id": "hair_side_L",
             "targetPartId": "hair_side_L",
             "segments": 3,
-            "inputWeights": {"ParamAngleX": 0.55, "ParamAngleZ": 0.85, "ParamBodyAngleX": 0.35},
-            "stiffness": 34.0,
-            "damping": 8.4,
-            "gravity": 0.60,
+            "inputWeights": {"ParamAngleX": 0.65, "ParamAngleZ": 0.90, "ParamBodyAngleX": 0.40},
+            "stiffness": 30.0,
+            "damping": 7.8,
+            "gravity": 0.58,
             "maxAngleDeg": 22.0,
         },
         {
             "id": "hair_side_R",
             "targetPartId": "hair_side_R",
             "segments": 3,
-            "inputWeights": {"ParamAngleX": 0.55, "ParamAngleZ": 0.85, "ParamBodyAngleX": 0.35},
-            "stiffness": 34.0,
-            "damping": 8.4,
-            "gravity": 0.60,
+            "inputWeights": {"ParamAngleX": 0.65, "ParamAngleZ": 0.90, "ParamBodyAngleX": 0.40},
+            "stiffness": 30.0,
+            "damping": 7.8,
+            "gravity": 0.58,
             "maxAngleDeg": 22.0,
         },
         {
             "id": "hair_back",
             "targetPartId": "hair_back",
             "segments": 3,
-            "inputWeights": {"ParamAngleX": 0.45, "ParamAngleZ": 0.75, "ParamBodyAngleX": 0.40},
-            "stiffness": 26.0,
-            "damping": 7.6,
-            "gravity": 0.68,
+            "inputWeights": {"ParamAngleX": 0.52, "ParamAngleZ": 0.80, "ParamBodyAngleX": 0.42},
+            "stiffness": 24.0,
+            "damping": 8.2,
+            "gravity": 0.65,
             "maxAngleDeg": 20.0,
         },
         {
@@ -803,13 +867,21 @@ def main() -> None:
     raw_bytes = 0
     mip_bytes = 0
 
+    side_r_box = index["hair_side_R"]["logical_box"]
     for z_idx, part_id in enumerate(PART_ORDER):
         entry = index[part_id]
         src_path = SRC_DIR / entry["file"]
         dst_path = DST_PARTS_DIR / f"{part_id}.png"
         scale = RESIZE_SCALES.get(part_id)
+        logical_box = list(entry["logical_box"])
 
-        if scale is not None:
+        if part_id == "hair_bangs":
+            with Image.open(src_path) as im:
+                trimmed, logical_box = trim_hair_bangs_side_wings(im, logical_box)
+                out_im = resize_premultiplied(trimmed, scale) if scale is not None else trimmed
+                out_im.save(dst_path, format="PNG", optimize=True)
+                tw, th = out_im.size
+        elif scale is not None:
             with Image.open(src_path) as im:
                 out_im = resize_premultiplied(im, scale)
                 out_im.save(dst_path, format="PNG", optimize=True)
@@ -826,7 +898,7 @@ def main() -> None:
 
         raw_bytes += tw * th * 4
         mip_bytes += compute_mipmapped_bytes(tw, th)
-        part_specs.append(build_part_spec(part_id, z_idx, entry["logical_box"], tw, th))
+        part_specs.append(build_part_spec(part_id, z_idx, logical_box, tw, th, side_r_box=side_r_box))
 
     manifest = build_rig_manifest(part_specs)
     DST_RIG_PATH.parent.mkdir(parents=True, exist_ok=True)

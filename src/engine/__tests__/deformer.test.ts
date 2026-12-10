@@ -146,7 +146,7 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 		expect(Math.hypot(fkDx, fkDy)).toBeGreaterThan(1.0);
 
 		const headPivot = templates.headAxis;
-		for (const id of ['face_base', 'hair_bangs', 'eye_L_iris', 'eye_R_iris']) {
+		for (const id of ['face_base', 'eye_L_iris', 'eye_R_iris']) {
 			const restPart = restFrame.byId.get(id)!;
 			const rollPart = rollFrame.byId.get(id)!;
 			expect(Math.abs((rollPart.worldRigid.angleRad * 180) / Math.PI - 30)).toBeLessThanOrEqual(
@@ -305,12 +305,12 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 		expect(glassesShiftX).toBeGreaterThan(eyeShiftX);
 	});
 
-	it('keeps hairclip_moon strictly rigid while tracking deformed hair_bangs', () => {
+	it('keeps hairclip_moon strictly rigid while tracking deformed hair_side_R', () => {
 		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
 		const deformedFrame = evaluateRigMeshes(
 			templates,
 			{ ...createDefaultParams(), ParamAngleX: 30, ParamAngleY: -25, ParamAngleZ: 20 },
-			{ hair_bangs: 14 },
+			{ hair_side_R: 14 },
 		);
 
 		const restClip = restFrame.byId.get('hairclip_moon')!;
@@ -575,5 +575,106 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 		const cornerLift = (restMouth.positions[1] ?? 0) - (smileMouth.positions[1] ?? 0);
 		expect(cornerLift).toBeGreaterThan(1.5);
 		expect(cornerLift).toBeLessThanOrEqual(3.2);
+	});
+
+	it('Hair Seamless & Live Sway: shares crown depth across bangs/sides, gives generous tip sway + roll drift, and scales idle breeze with physicsScale', () => {
+		const restFrame = evaluateRigMeshes(templates, createDefaultParams());
+		const yaw30 = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleX: 30 });
+
+		const sampleRowMeanX = (part: EvaluatedPartMesh, row: number): number => {
+			const cols = part.part.meshGrid.cols;
+			const stride = cols + 1;
+			let s = 0;
+			for (let c = 0; c <= cols; c += 1) {
+				s += part.positions[(row * stride + c) * 2] ?? 0;
+			}
+			return s / (cols + 1);
+		};
+
+		const restBangs = restFrame.byId.get('hair_bangs')!;
+		const yawBangs = yaw30.byId.get('hair_bangs')!;
+		const restSideR = restFrame.byId.get('hair_side_R')!;
+		const yawSideR = yaw30.byId.get('hair_side_R')!;
+
+		// 1) 发顶同一太阳穴交界位置 (x≈612: hair_bangs u≈0.85 vs hair_side_R u≈0.20) 共享深度，消除发顶台阶差 (< 1.5px)
+		const bJoinCol = Math.round(yawBangs.part.meshGrid.cols * 0.85);
+		const sJoinCol = Math.round(yawSideR.part.meshGrid.cols * 0.20);
+		const bangsJoinShift =
+			(yawBangs.positions[bJoinCol * 2] ?? 0) - (restBangs.positions[bJoinCol * 2] ?? 0);
+		const sideRJoinShift =
+			(yawSideR.positions[sJoinCol * 2] ?? 0) - (restSideR.positions[sJoinCol * 2] ?? 0);
+		expect(Math.abs(bangsJoinShift - sideRJoinShift)).toBeLessThan(1.5);
+
+		const bangsTipShift =
+			sampleRowMeanX(yawBangs, yawBangs.part.meshGrid.rows) -
+			sampleRowMeanX(restBangs, restBangs.part.meshGrid.rows);
+		const sideRTipShift =
+			sampleRowMeanX(yawSideR, yawSideR.part.meshGrid.rows) -
+			sampleRowMeanX(restSideR, restSideR.part.meshGrid.rows);
+		expect(bangsTipShift).toBeGreaterThan(sideRTipShift + 4.0);
+
+		// 2) 刘海物理摆动：发根稳固 (<0.1px)，发梢摆幅丰沛 (>= 14px @ 18 deg)
+		const swayed = evaluateRigMeshes(templates, createDefaultParams(), { hair_bangs: 18 });
+		const swayedBangs = swayed.byId.get('hair_bangs')!;
+		const rootDelta = Math.abs(sampleRowMeanX(swayedBangs, 0) - sampleRowMeanX(restBangs, 0));
+		const tipDelta = Math.abs(
+			sampleRowMeanX(swayedBangs, swayedBangs.part.meshGrid.rows) -
+				sampleRowMeanX(restBangs, restBangs.part.meshGrid.rows),
+		);
+		expect(rootDelta).toBeLessThan(0.1);
+		expect(tipDelta).toBeGreaterThanOrEqual(14.0);
+
+		// 3) 歪头 -20° 刘海重力侧偏：相对纯刚性旋转顺重力向低侧 (左) 滑偏 >= 4.0px
+		const rollNeg20 = evaluateRigMeshes(templates, { ...createDefaultParams(), ParamAngleZ: -20 });
+		const rollBangs = rollNeg20.byId.get('hair_bangs')!;
+		const bCols = rollBangs.part.meshGrid.cols;
+		const bRows = rollBangs.part.meshGrid.rows;
+		const tipIdx = bRows * (bCols + 1) + Math.floor(bCols / 2);
+		const rigid = rollBangs.worldRigid;
+		const rpx = restBangs.positions[tipIdx * 2] ?? 0;
+		const rpy = restBangs.positions[tipIdx * 2 + 1] ?? 0;
+		const rigidTipX = rpx * Math.cos(rigid.angleRad) - rpy * Math.sin(rigid.angleRad) + rigid.tx;
+		const actualTipX = rollBangs.positions[tipIdx * 2] ?? 0;
+		// 歪头 -20° 左侧低，重力侧偏为负方向 (向左侧) 或发梢相对刚体向重力垂向偏离
+		expect(Math.abs(actualTipX - rigidTipX)).toBeGreaterThanOrEqual(4.0);
+
+		// 4) 待机微风：physicsScale=1.0 时发梢有明显微风峰峰值 (>= 2.5px)、发根 < 0.1px；physicsScale=0 时严格为 0
+		let minTipX = Infinity;
+		let maxTipX = -Infinity;
+		let maxRootDelta = 0;
+		for (let step = 0; step < 30; step += 1) {
+			const tSec = step * 0.25;
+			const breath = 0.5 + 0.5 * Math.sin(tSec * 1.5);
+			const f = evaluateRigMeshes(
+				templates,
+				{ ...createDefaultParams(), ParamBreath: breath },
+				{},
+				undefined,
+				{ breezeTimeSec: tSec, physicsScale: 1.0 },
+			);
+			const b = f.byId.get('hair_bangs')!;
+			const tx = sampleRowMeanX(b, b.part.meshGrid.rows);
+			const rx = sampleRowMeanX(b, 0);
+			minTipX = Math.min(minTipX, tx);
+			maxTipX = Math.max(maxTipX, tx);
+			maxRootDelta = Math.max(maxRootDelta, Math.abs(rx - sampleRowMeanX(restBangs, 0)));
+		}
+		expect(maxTipX - minTipX).toBeGreaterThanOrEqual(2.5);
+		expect(maxRootDelta).toBeLessThan(0.1);
+
+		const zeroBreeze = evaluateRigMeshes(
+			templates,
+			createDefaultParams(),
+			{},
+			undefined,
+			{ breezeTimeSec: 1.75, physicsScale: 0 },
+		);
+		for (const hairId of ['hair_bangs', 'hair_side_L', 'hair_side_R', 'hair_back', 'ahoge']) {
+			const a = restFrame.byId.get(hairId)!.positions;
+			const b = zeroBreeze.byId.get(hairId)!.positions;
+			for (let i = 0; i < a.length; i += 1) {
+				expect(b[i]).toBeCloseTo(a[i]!, 5);
+			}
+		}
 	});
 });

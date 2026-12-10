@@ -5,7 +5,7 @@ description: "Drive and verify the KuonShinLive2D WebGL2 2.5D Live2D preview stu
 
 # KuonShinLive2D Verification Skill
 
-This skill drives the live **KuonShinLive2D** web application (`dist/` served via `pnpm preview`) in **ego-browser** (`Sin (Chrome)` / `Profile 6`) and proves user-facing behavior across AC-01 through AC-20 (except AC-18c external USB webcam, which Sin verifies manually).
+This skill drives the live **KuonShinLive2D** web application (`dist/` served via `pnpm preview`, powered by 42 native 2K transparent parts under `assets/parts-v2/`) in **ego-browser** (`Sin (Chrome)` / `Profile 6`) and proves user-facing behavior across 23 checks covering AC-01 through AC-20 and specialized gates (except AC-18c external USB webcam, which Sin verifies manually).
 
 Read [features/README.md](./features/README.md) before driving individual journeys.
 
@@ -49,6 +49,7 @@ const fs = require("node:fs");
 const required = [
   "dist/index.html",
   "dist/assets/rig/shin.rig.json",
+  "dist/assets/parts-v2/face_base.png",
   "dist/mediapipe/wasm/vision_wasm_internal.wasm",
   "dist/mediapipe/models/face_landmarker.task",
 ];
@@ -139,7 +140,7 @@ ls -la .workflow/sweep/runtime-verify/
 
 ## Helpers
 
-- **Full automated runtime verification (AC-01..AC-20, launches preview, runs all 5 stages, builds contact sheet, writes `report.json`, and cleans up automatically):**
+- **Full automated runtime verification (23 checks covering AC-01..AC-20 and specialized gates; launches preview, runs all 5 stages, builds contact sheet, writes `report.json`, and cleans up automatically):**
 
 ```bash
 node scripts/verify-runtime.mjs
@@ -147,11 +148,10 @@ node scripts/verify-runtime.mjs
 node scripts/verify-runtime.mjs --port 4174 --out .workflow/sweep/runtime-verify-custom
 ```
 
-- **Offline part-slicing and AC-01 asset gates:**
+- **Offline v2 42-part (`assets/parts-v2/`) & `<= 24 MB` VRAM asset gate (v1 `scripts/verify-parts.py` is kept only as historical reference):**
 
 ```bash
-python3 scripts/verify-parts.py --self-test
-python3 scripts/verify-parts.py
+python3 scripts/verify-parts-v2.py
 ```
 
 - **Stage scripts orchestrated by `scripts/verify-runtime.mjs`:**

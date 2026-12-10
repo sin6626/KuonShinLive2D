@@ -18,12 +18,11 @@
 - 启动本地开发服务器：`pnpm dev`
 - 类型检查（TypeScript 7）：`pnpm typecheck`
 - 全量单元测试（Vitest `node` 环境，引擎 + UI）：`pnpm test`
-- 生产构建（输出至 `dist/`，含 `assets/parts/`、`assets/rig/shin.rig.json`、`mediapipe/wasm/` 与 `mediapipe/models/face_landmarker.task`，自动屏蔽 MediaPipe 遥测）：`pnpm build`
+- 生产构建（输出至 `dist/`，含 `assets/parts-v2/` 42 件原生 2K 透明裸件、`assets/rig/shin.rig.json`、`mediapipe/wasm/` 与 `mediapipe/models/face_landmarker.task`，自动屏蔽 MediaPipe 遥测，零旧 `assets/parts/` 产物）：`pnpm build`
 - 预览生产产物：`pnpm preview --host 127.0.0.1 --port 4173 --strictPort`
 
 ### 资产与端到端确定性验收
-- 离线拆件验收自检（22 项，含 PASS 与负向 FAIL 注入夹具）：`python3 scripts/verify-parts.py --self-test`
-- 离线拆件全量验收（9 项，AC-01 像素/轮廓/留边/白边/动态边界门禁）：`python3 scripts/verify-parts.py`
-- 生产产物端到端自动化验收（AC-01..AC-20，含两段 30s 帧率、48 组合眼白遮罩、三路径面捕降级、AC-18b 动画虚拟流零外网、1440×900 与 390×844 `0px` 坐标稳态与 AC-20 异常恢复）：`node scripts/verify-runtime.mjs`
+- v2 离线裸件与显存门禁验收（42 件 `assets/parts-v2/` 原生 2K 透明裸件、11 条物理链、WebGL2 Mipmapped 显存 `<= 24 MB`、`dist/` 零旧 `assets/parts/` 与临时目录泄漏；原 v1 `scripts/verify-parts.py` 仅作历史遗留参考）：`python3 scripts/verify-parts-v2.py`
+- 生产产物端到端自动化验收（现覆盖 23 项检查：AC-01..AC-20 + 专项门禁，含两段 30s 帧率、`<= 24 MB` 显存、48 组合眼白遮罩、11 条物理链滞后收敛、三路径面捕降级、AC-18b 动画虚拟流零外网、1440×900 与 390×844 `0px` 坐标稳态与 AC-20 异常恢复）：`node scripts/verify-runtime.mjs`
   - 报告与关键帧截图落盘至 `.workflow/sweep/runtime-verify/`（`report.json` 与 `verify-contact-sheet.png`）。
 - 交互式验证技能与功能地图：[.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md) 及 `.claude/skills/verify/features/`。

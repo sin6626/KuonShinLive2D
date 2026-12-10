@@ -206,9 +206,24 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(200);
 
-// 快速往复拨动头身
+// 快速往复拨动头身，页内逐帧 rAF 连续捕获整段甩头窗口峰值并在停手满 2.0 秒时验收敛
+await page.evaluate(() => {
+	window.__AC08_REC__ = { active: true, maxPeakDeg: 0, frames: 0 };
+	const sample = () => {
+		const rec = window.__AC08_REC__;
+		if (!rec || !rec.active) return;
+		const angles = window.__KUON_SHIN_ENGINE__.debug.readPhysicsAngles();
+		for (const x of Object.values(angles)) {
+			const abs = Math.abs(x);
+			if (abs > rec.maxPeakDeg) rec.maxPeakDeg = abs;
+		}
+		rec.frames += 1;
+		requestAnimationFrame(sample);
+	};
+	requestAnimationFrame(sample);
+});
+
 const flickSeq = [-28, 28, -24, 24, 0];
-let maxPeakDeg = 0;
 for (const deg of flickSeq) {
 	await page.evaluate((v) => {
 		const h = window.__KUON_SHIN_ENGINE__;
@@ -216,13 +231,19 @@ for (const deg of flickSeq) {
 		h.engine.setParam('ParamBodyAngleX', (v / 30) * 9);
 	}, deg);
 	await page.waitForTimeout(80);
-	const peak = await page.evaluate(() => {
-		const a = window.__KUON_SHIN_ENGINE__.debug.readPhysicsAngles();
-		return Math.max(...Object.values(a).map((x) => Math.abs(x)));
-	});
-	if (peak > maxPeakDeg) maxPeakDeg = peak;
 }
-await page.waitForTimeout(2200);
+// 停手（deg = 0）已过 80ms，继续采集 120ms 捕获末段回弹峰值，再等 1800ms（合计停手满 2000ms）校验收敛
+await page.waitForTimeout(120);
+const ac08Capture = await page.evaluate(() => {
+	const rec = window.__AC08_REC__;
+	if (rec) rec.active = false;
+	return {
+		maxPeakDeg: rec ? rec.maxPeakDeg : 0,
+		sampledFrames: rec ? rec.frames : 0,
+	};
+});
+const maxPeakDeg = ac08Capture.maxPeakDeg;
+await page.waitForTimeout(1800);
 const convergedMaxDeg = await page.evaluate(() => {
 	const a = window.__KUON_SHIN_ENGINE__.debug.readPhysicsAngles();
 	return Number(Math.max(...Object.values(a).map((x) => Math.abs(x))).toFixed(4));

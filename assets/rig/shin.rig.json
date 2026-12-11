@@ -1067,7 +1067,7 @@
         "rows": 2
       },
       "depth": 0.26,
-      "defaultVisible": true,
+      "defaultVisible": false,
       "isDiffPart": false,
       "deformers": [
         {
@@ -1099,7 +1099,7 @@
         "rows": 2
       },
       "depth": 0.26,
-      "defaultVisible": true,
+      "defaultVisible": false,
       "isDiffPart": false,
       "deformers": [
         {

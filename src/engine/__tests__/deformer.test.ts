@@ -947,4 +947,37 @@ describe('deformer (v2 42-part 2.5D Bezier + FK procedural mesh evaluator)', () 
 			).toBeGreaterThanOrEqual(8.0);
 		}
 	});
+
+	it('keeps eye_L_crease and eye_R_crease hidden across rest and full brow range when overlapping brow_L/R', () => {
+		const boxesOverlap = (
+			a: { x: number; y: number; width: number; height: number },
+			b: { x: number; y: number; width: number; height: number },
+		): boolean =>
+			a.x < b.x + b.width &&
+			a.x + a.width > b.x &&
+			a.y < b.y + b.height &&
+			a.y + a.height > b.y;
+
+		const pairs = [
+			['eye_L_crease', 'brow_L'],
+			['eye_R_crease', 'brow_R'],
+		] as const;
+
+		const samples = [-1, -0.5, 0, 0.5, 1];
+		for (const browY of samples) {
+			const frame = evaluateRigMeshes(templates, {
+				...createDefaultParams(),
+				ParamBrowLY: browY,
+				ParamBrowRY: browY,
+			});
+			for (const [creaseId, browId] of pairs) {
+				const crease = frame.byId.get(creaseId)!;
+				const brow = frame.byId.get(browId)!;
+				if (boxesOverlap(crease.part.bounds, brow.part.bounds)) {
+					expect(crease.opacity, `${creaseId} opacity at browY=${browY}`).toBe(0);
+					expect(crease.visible, `${creaseId} visible at browY=${browY}`).toBe(false);
+				}
+			}
+		}
+	});
 });

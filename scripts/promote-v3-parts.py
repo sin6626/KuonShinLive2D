@@ -937,6 +937,8 @@ def build_part_spec(
             {"type": "yawPitchParallax", "depth": 0.27, "cylinderSquash": 0.22, "source": "head"},
         ]
     elif part_id in ("eye_L_crease", "eye_R_crease"):
+        # 原生 eye_*_crease 资产实为与 brow_L/R 像素级重合的误拆空心眉壳（非真双眼皮褶线），隐藏以防抬眉/切表情残影，同时保留 42 件槽位契约
+        default_visible = False
         depth = 0.26
         deformers = [
             {"type": "yawPitchParallax", "depth": 0.26, "cylinderSquash": 0.22, "source": "head"},

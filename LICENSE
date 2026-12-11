@@ -27,6 +27,8 @@ Artwork Notice
 The MIT License above applies to the source code and tooling in this repository.
 All rights are reserved for the original character design, illustrations, and
 layered part assets of 久遠真 (Kuon Shin) under `assets/` (including
-`assets/parts-v2/` and `assets/rig/`). These artwork assets are provided solely
+`assets/parts-v2/` and `assets/rig/`) as well as the avatar favicons under
+`public/` (`favicon.ico`, `favicon*.png`, `apple-touch-icon.png`). These artwork
+assets are provided solely
 for local study and running this demonstration; please replace them with your
 own character layers before redistribution or commercial use.

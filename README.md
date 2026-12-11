@@ -4,16 +4,17 @@
 
 **久遠真（Kuon Shin）2.5D Live2D WebGL2 交互模型与实时调参台**
 
-零 Live2D Cubism SDK · 纯 TypeScript WebGL2 形变与物理引擎 · 42 件透明分件 · 离线 MediaPipe ARKit 52 面捕
+零 Live2D Cubism SDK · 纯 TypeScript WebGL2 形变与物理引擎 · Nano Banana 3 原生透明拆层（42 件） · 离线 MediaPipe ARKit 52 面捕
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-kuonshinlive2d.pages.dev-38ce80?style=flat-square)](https://kuonshinlive2d.pages.dev)
 [![License: MIT](https://img.shields.io/badge/Code_License-MIT-e8dcc4?style=flat-square)](./LICENSE)
+[![Layer Splitting: Nano Banana 3](https://img.shields.io/badge/Layer_Splitting-Nano_Banana_3-f5cc3e?style=flat-square)](#立绘拆层与-nano-banana-3)
 [![WebGL2](https://img.shields.io/badge/Renderer-WebGL2-3b2f5c?style=flat-square)](#架构概览)
 [![Zero SDK](https://img.shields.io/badge/Cubism_SDK-None-2d2b38?style=flat-square)](#核心特性)
 [![Offline MediaPipe](https://img.shields.io/badge/Face_Tracking-Offline_ARKit_52-2d2b38?style=flat-square)](#交互与控制)
 [![Node >= 20.19](https://img.shields.io/badge/Node-%3E%3D20.19-2d2b38?style=flat-square)](#本地开发)
 
-[在线演示](#在线演示) · [演示视频](#实时演示) · [核心特性](#核心特性) · [架构概览](#架构概览) · [本地开发](#本地开发) · [许可与版权](#许可与版权)
+[在线演示](#在线演示) · [演示视频](#实时演示) · [核心特性](#核心特性) · [立绘拆层与 Nano Banana 3](#立绘拆层与-nano-banana-3) · [架构概览](#架构概览) · [本地开发](#本地开发) · [许可与版权](#许可与版权)
 
 <br />
 
@@ -86,6 +87,21 @@
 
 ---
 
+## 立绘拆层与 Nano Banana 3
+
+没有手工 Photoshop PSD 拆件师的前提下，把一张完整的静态二次元立绘拆成可直接驱动的 42 层 Live2D 部件，是这个项目最关键的一道坎。我们先后踩过两条弯路：
+
+1. **纯脚本抠图 + 遮挡补全**：能锁死正面像素，但一做大角度转头/眨眼/抬眉，压在头发下的眉眼、被领口遮住的脖颈与分层边缘极易露馅。
+2. **普通单图绿幕重绘**：去背后画风、眼神神韵和发丝高光都会相对原母版明显漂移，拼回来“不像本人”。
+
+最终让整套 v2 资产成型的是 Google 的 **Nano Banana 3（`gemini-nano-banana-3`）原生透明背景多图层拆解能力**——我们调研了同样提供该能力的 **Google Flow**，并在 **Google AI Studio** 中完成了全部 42 件原生 `2K/1K` 透明 RGBA 图层的实际拆解（直接从原母版单跳输入、每轮控制在 `≤ 4` 个图层以防漏层）：
+
+- **像素级锁死原画**：42 件原生透明层直接叠回原母版时，全身像素差中位数达到 **`0.00`**，平均绝对差仅 **`1.93 / 255`**，完整保住了原立绘的五官神态、渐变奶白发梢与针织纹理。
+- **开箱即带干净 Alpha 通道**：省去了绿幕抠图与去溢色损耗，发丝半透明边缘、细框眼镜与 7 层眼部 / 5 层口型组件均可直接进入后续管线。
+- **确定性脚本精修兜底**：在 Nano Banana 3 产出的原生图层之上，再用 `scripts/promote-v3-parts.py` 做动效级几何后处理（剥离后发与侧发重复的外圈卷发、补齐上额角原画紫发衬底、给双耳向脸侧延展下颌斜率搭接舌片、紧裁控制 Mipmapped 显存至 `21.91 MB`，并导出 `assets/rig/shin.rig.json`）。
+
+---
+
 ## 架构概览
 
 ```mermaid
@@ -106,6 +122,7 @@ flowchart LR
 
 ## 技术栈
 
+- **立绘原生拆层**：Google **Nano Banana 3**（`gemini-nano-banana-3`，原生 `2K` 透明 RGBA 多图层拆解，于 Google AI Studio 完成；Google Flow 亦提供同款能力）+ Python / Pillow / NumPy 确定性精修管线
 - **渲染与算法**：原生 WebGL2、TypeScript 7、自研 Bézier 曲面形变与弹簧阻尼物理求解器
 - **离线面捕**：`@mediapipe/tasks-vision`（本地静态 WASM + `face_landmarker.task`）
 - **界面层**：React 19、Tailwind CSS v4、`@base-ui/react`、`lucide-react`
@@ -183,4 +200,4 @@ KuonShinLive2D/
 ## 许可与版权
 
 - **源代码与脚本**：基于 [MIT License](./LICENSE) 开源。
-- **原创角色与美术素材**：`assets/` 下关于 **久遠真（Kuon Shin）** 的角色设定、立绘原图与分层贴图素材（含 `assets/parts-v2/` 与 `assets/rig/`）保留所有权利（`All Rights Reserved © 2026 sin6626`），仅供本地学习与运行本演示使用；如需二次分发或用于商业项目，请替换为自有角色图层。
+- **原创角色与美术素材**：`assets/` 下关于 **久遠真（Kuon Shin）** 的角色设定、立绘原图与分层贴图素材（含 `assets/parts-v2/` 与 `assets/rig/`），以及 `public/` 下的头像图标文件保留所有权利（`All Rights Reserved © 2026 sin6626`），仅供本地学习与运行本演示使用；如需二次分发或用于商业项目，请替换为自有角色图层。

@@ -6,6 +6,7 @@
 
 零 Live2D Cubism SDK · 纯 TypeScript WebGL2 形变与物理引擎 · 42 件透明分件 · 离线 MediaPipe ARKit 52 面捕
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-kuonshinlive2d.pages.dev-38ce80?style=flat-square)](https://kuonshinlive2d.pages.dev)
 [![License: MIT](https://img.shields.io/badge/Code_License-MIT-e8dcc4?style=flat-square)](./LICENSE)
 [![WebGL2](https://img.shields.io/badge/Renderer-WebGL2-3b2f5c?style=flat-square)](#架构概览)
 [![Zero SDK](https://img.shields.io/badge/Cubism_SDK-None-2d2b38?style=flat-square)](#核心特性)
@@ -24,7 +25,7 @@
 
 ## 在线演示
 
-- **Cloudflare Pages**：部署后立即更新
+- **Cloudflare Pages**：[https://kuonshinlive2d.pages.dev](https://kuonshinlive2d.pages.dev)（连接 `main` 分支自动构建部署）
 
 > 无摄像头环境下可直接使用鼠标跟随、24 秒自动演示、5 组表情预设、热区点击与 18 条参数滑块；开启「摄像头面捕」后将在浏览器本地加载模型与 WASM，**不产生任何外网请求**。
 

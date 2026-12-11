@@ -14,7 +14,7 @@
 [![Offline MediaPipe](https://img.shields.io/badge/Face_Tracking-Offline_ARKit_52-2d2b38?style=flat-square)](#交互与控制)
 [![Node >= 20.19](https://img.shields.io/badge/Node-%3E%3D20.19-2d2b38?style=flat-square)](#本地开发)
 
-[在线演示](#在线演示) · [演示视频](#实时演示) · [核心特性](#核心特性) · [立绘拆层与 Nano Banana 3](#立绘拆层与-nano-banana-3) · [架构概览](#架构概览) · [本地开发](#本地开发) · [许可与版权](#许可与版权)
+[在线演示](#在线演示) · [演示视频](#实时演示) · [核心特性](#核心特性) · [立绘拆层与 Nano Banana 3](#立绘拆层与-nano-banana-3) · [踩坑指南](./docs/PITFALLS.md) · [架构概览](#架构概览) · [本地开发](#本地开发) · [许可与版权](#许可与版权)
 
 <br />
 
@@ -100,6 +100,8 @@
 - **开箱即带干净 Alpha 通道**：省去了绿幕抠图与去溢色损耗，发丝半透明边缘、细框眼镜与 7 层眼部 / 5 层口型组件均可直接进入后续管线。
 - **确定性脚本精修兜底**：在 Nano Banana 3 产出的原生图层之上，再用 `scripts/promote-v3-parts.py` 做动效级几何后处理（剥离后发与侧发重复的外圈卷发、补齐上额角原画紫发衬底、给双耳向脸侧延展下颌斜率搭接舌片、紧裁控制 Mipmapped 显存至 `21.91 MB`，并导出 `assets/rig/shin.rig.json`）。
 
+> 完整的 16 个实战踩坑与根因复盘（含纯脚本抠图透发冲突、后发 `98.2%` 重画重影、发夹下 `1 px` 秃缝、误拆空心眉壳、双耳俯仰反向、MediaPipe 硬编码遥测与 Cloudflare Pages 漏部署等），请阅读 **[docs/PITFALLS.md](./docs/PITFALLS.md)**。
+
 ---
 
 ## 架构概览
@@ -167,6 +169,7 @@ KuonShinLive2D/
 │   ├── parts-v2/           # 42 件生产用透明 RGBA 分件（Mipmapped VRAM 21.91 MB）
 │   └── rig/shin.rig.json   # 骨骼层级、网格密度、形变参数、11 条物理链与 5 组表情预设
 ├── docs/
+│   ├── PITFALLS.md         # 从零拆层到 WebGL2 上线的 16 个真实踩坑复盘
 │   └── media/              # README 展示截图、动图与高清演示视频（不打入 dist/）
 ├── public/
 │   ├── _headers            # 静态托管 WASM MIME 与长缓存响应头

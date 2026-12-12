@@ -23,30 +23,31 @@ function statusKind(state: EngineUiState): StatusKind | null {
 }
 
 /** 舞台上的状态说明卡与浮层提示，全部在可见区里摆、不占文档流（DESIGN.md §5.6、§6） */
-export function StageOverlays() {
+export function StageOverlays({ obsMode = false }: { obsMode?: boolean }) {
 	return (
 		<Toast.Provider limit={1}>
-			<Overlays />
+			<Overlays obsMode={obsMode} />
 		</Toast.Provider>
 	);
 }
 
-function Overlays() {
+function Overlays({ obsMode }: { obsMode: boolean }) {
 	const state = useEngineState();
 	return (
 		<div className="stage-visible">
-			<LoadCard load={state.load} />
-			<StatusPill kind={statusKind(state)} />
+			<LoadCard load={state.load} obsMode={obsMode} />
+			{!obsMode && <StatusPill kind={statusKind(state)} />}
 			<DegradedToast state={state} />
 		</div>
 	);
 }
 
-function LoadCard({ load }: { load: EngineLoadState }) {
+function LoadCard({ load, obsMode }: { load: EngineLoadState; obsMode: boolean }) {
 	switch (load.status) {
 		case 'ready':
 			return null;
 		case 'loading':
+			if (obsMode) return null;
 			return (
 				<div className="stage-loading" role="status">
 					<span className="loading-line" />

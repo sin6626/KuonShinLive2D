@@ -4,6 +4,8 @@ import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { EngineUiState } from '../engine/index.ts';
 import { engine, useEngineState } from './engine.ts';
+import type { StageBackground } from './live-mode.ts';
+import { LiveControls } from './LiveControls.tsx';
 import { ParamSliders } from './ParamSliders.tsx';
 import { QuickControls, Tip } from './QuickControls.tsx';
 
@@ -15,7 +17,7 @@ const subscribeNarrow = (listener: () => void) => {
 const isNarrow = () => narrowQuery.matches;
 
 /** 唯一布局接缝：同时更新可见区 CSS 变量与引擎构图（DESIGN.md §4） */
-function applyViewportInset(inset: { right: number; bottom: number }): void {
+export function applyViewportInset(inset: { right: number; bottom: number }): void {
 	const root = document.documentElement.style;
 	root.setProperty('--stage-inset-right', `${inset.right}px`);
 	root.setProperty('--stage-inset-bottom', `${inset.bottom}px`);
@@ -26,34 +28,55 @@ function readPx(name: string): number {
 	return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
 }
 
-/** attach 之前按调参台初始版式设好构图：桌面展开、窄屏抽屉在最低档 */
-export function applyInitialInset(): void {
+/** attach 之前按调参台初始版式设好构图：直播模式零边距居中，桌面展开，窄屏抽屉在最低档 */
+export function applyInitialInset(obsMode = false): void {
+	if (obsMode) {
+		applyViewportInset({ right: 0, bottom: 0 });
+		return;
+	}
 	applyViewportInset(
 		isNarrow() ? { right: 0, bottom: readPx('--drawer-peek') } : { right: readPx('--size-panel'), bottom: 0 },
 	);
 }
 
+export interface InspectorPanelProps {
+	readonly stageBg: StageBackground;
+	readonly onStageBgChange: (bg: StageBackground) => void;
+	readonly onEnterObs: () => void;
+}
+
 /** 调参台：桌面右侧浮层，窄屏底部三档抽屉，内容是同一份 */
-export function InspectorPanel() {
+export function InspectorPanel({ stageBg, onStageBgChange, onEnterObs }: InspectorPanelProps) {
 	const state = useEngineState();
 	const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
+	const bodyProps = { state, stageBg, onStageBgChange, onEnterObs };
 	return (
-		<Tooltip.Provider>{narrow ? <NarrowDrawer state={state} /> : <DesktopPanel state={state} />}</Tooltip.Provider>
+		<Tooltip.Provider>{narrow ? <NarrowDrawer {...bodyProps} /> : <DesktopPanel {...bodyProps} />}</Tooltip.Provider>
 	);
 }
 
+interface PanelBodyProps extends InspectorPanelProps {
+	readonly state: EngineUiState;
+}
+
 /** 模型没就绪时整体 40% 不透明、不可操作，读数保持最后的值 */
-function PanelBody({ state }: { state: EngineUiState }) {
+function PanelBody({ state, stageBg, onStageBgChange, onEnterObs }: PanelBodyProps) {
 	const ready = state.load.status === 'ready';
 	return (
 		<div className="panel-body" inert={!ready} data-disabled={ready ? undefined : ''}>
 			<QuickControls state={state} />
+			<LiveControls
+				state={state}
+				stageBg={stageBg}
+				onStageBgChange={onStageBgChange}
+				onEnterObs={onEnterObs}
+			/>
 			<ParamSliders state={state} />
 		</div>
 	);
 }
 
-function DesktopPanel({ state }: { state: EngineUiState }) {
+function DesktopPanel(props: PanelBodyProps) {
 	const [collapsed, setCollapsed] = useState(false);
 	const label = collapsed ? '展开调参台' : '收起调参台';
 
@@ -68,7 +91,7 @@ function DesktopPanel({ state }: { state: EngineUiState }) {
 					<b>久遠真</b>
 					<span>Live2D</span>
 				</header>
-				<PanelBody state={state} />
+				<PanelBody {...props} />
 			</aside>
 			{/* 收起按钮不在面板里：展开与收起同一坐标 */}
 			<Tip label={label}>
@@ -86,7 +109,7 @@ function DesktopPanel({ state }: { state: EngineUiState }) {
 	);
 }
 
-function NarrowDrawer({ state }: { state: EngineUiState }) {
+function NarrowDrawer(props: PanelBodyProps) {
 	const [snapPoints] = useState(() => [readPx('--drawer-peek'), 0.5, 0.9]);
 	const [snap, setSnap] = useState(snapPoints[0]!);
 
@@ -135,7 +158,7 @@ function NarrowDrawer({ state }: { state: EngineUiState }) {
 							<i />
 						</button>
 						<Drawer.Content className="drawer-scroll">
-							<PanelBody state={state} />
+							<PanelBody {...props} />
 						</Drawer.Content>
 					</Drawer.Popup>
 				</Drawer.Viewport>

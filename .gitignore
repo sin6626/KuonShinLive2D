@@ -10,6 +10,7 @@ __pycache__/
 .workflow/sweep/
 .workflow/benchmark/
 .workflow/v2-engine-proof/
+.workflow/obs-mode-proof/
 assets/raw-generations/
 assets/v2-head-proto/
 assets/v2-full/

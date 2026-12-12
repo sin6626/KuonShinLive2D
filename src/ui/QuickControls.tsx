@@ -7,16 +7,21 @@ import type { ReactElement } from 'react';
 import type { CameraPreset, EngineUiState, ExpressionId, InputMode } from '../engine/index.ts';
 import { CAMERA_PRESET_LABEL, INPUT_MODE_LABEL } from './camera-error-copy.ts';
 import { engine } from './engine.ts';
+import { EXPRESSION_ORDER } from './live-mode.ts';
 
 const PRESETS: readonly CameraPreset[] = ['bust', 'full'];
 
-const EXPRESSIONS: readonly (readonly [ExpressionId, string])[] = [
-	['calm_truth', '平静求真'],
-	['curious', '好奇'],
-	['focused', '认真专注'],
-	['startled', '微愣'],
-	['sleepy', '困倦疲惫'],
-];
+const EXPRESSION_LABEL: Readonly<Record<ExpressionId, string>> = {
+	calm_truth: '平静求真',
+	curious: '好奇',
+	focused: '认真专注',
+	startled: '微愣',
+	sleepy: '困倦疲惫',
+};
+
+const EXPRESSIONS: readonly (readonly [ExpressionId, string])[] = EXPRESSION_ORDER.map(
+	(id) => [id, EXPRESSION_LABEL[id]] as const,
+);
 
 /** 图标按钮与参数名的悬停提示 */
 export function Tip({ label, children }: { label: string; children: ReactElement }) {

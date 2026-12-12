@@ -113,6 +113,24 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		background: transparent;
+	}
+
+	/* 纯净直播背景态：透明底用于 OBS 内置浏览器源，纯绿幕用于外部窗口色度键 */
+	:root[data-stage-bg='transparent'],
+	:root[data-stage-bg='transparent'] body,
+	:root[data-stage-bg='transparent'] #root,
+	:root[data-stage-bg='transparent'] .stage {
+		background: transparent;
+		background-image: none;
+	}
+
+	:root[data-stage-bg='green'],
+	:root[data-stage-bg='green'] body,
+	:root[data-stage-bg='green'] #root,
+	:root[data-stage-bg='green'] .stage {
+		background: var(--stage-chroma-green);
+		background-image: none;
 	}
 
 	.stage-visible {
@@ -603,6 +621,61 @@
 	.seg-item[data-pressed] {
 		background: var(--color-accent);
 		color: var(--color-on-accent);
+	}
+
+	.seg-3 {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.live-controls {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.live-enter-btn {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.live-enter-label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.live-btn-kbd {
+		font: var(--type-caption);
+		color: var(--color-text-tertiary);
+	}
+
+	.live-copy-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-2);
+	}
+
+	.live-copy-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-1);
+		padding: 0 var(--space-2);
+		font: var(--type-label);
+		white-space: nowrap;
+	}
+
+	.live-copy-btn[data-copied] {
+		color: var(--color-positive);
+		box-shadow: inset 0 0 0 1px var(--color-positive);
+	}
+
+	.live-shortcuts {
+		margin: 0;
+		font: var(--type-label);
+		color: var(--color-text-tertiary);
 	}
 
 	/* 开关行：整行是 label，开关 28 × 16 */

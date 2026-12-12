@@ -85,6 +85,7 @@
 
 /* 与明暗无关的 token 只放在根上，子元素继承 */
 :root {
+  --stage-chroma-green: #00ff00;
   --font-ui: 'Geist Variable', 'PingFang SC', -apple-system, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', monospace;
   --font-voice: 'LXGW WenKai', 'PingFang SC', serif;
